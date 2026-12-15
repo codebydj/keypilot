@@ -1,6 +1,6 @@
 import { useState, useId, useEffect } from 'react';
 
-export function Tooltip({ content, children, className = '' }) {
+export function Tooltip({ content, children, className = '', triggerClassName = 'inline-flex w-full h-full items-center justify-center' }) {
   const [open, setOpen] = useState(false);
   const tooltipId = useId();
 
@@ -23,7 +23,9 @@ export function Tooltip({ content, children, className = '' }) {
       onFocus={() => setOpen(true)}
       onBlur={() => setOpen(false)}
     >
-      <span aria-describedby={open ? tooltipId : undefined}>{children}</span>
+      <span className={triggerClassName} aria-describedby={open ? tooltipId : undefined}>
+        {children}
+      </span>
       {open && (
         <span
           id={tooltipId}

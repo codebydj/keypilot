@@ -1,189 +1,226 @@
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Gauge,
-  CheckCircle2,
-  Clock,
-  CalendarCheck,
-  ArrowRight,
-  Target,
-  Trophy,
-} from 'lucide-react';
+import { Target, Code2, FileText, ArrowRight } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useGamificationContext } from '../context/GamificationContext';
-import { useAdaptiveLearning } from '../hooks/useAdaptiveLearning';
 import { useAchievements } from '../hooks/useAchievements';
-import { pluralize } from '../utils/format';
-import { Card, StatTile } from '../components/ui';
-import { ParallaxHero } from '../components/dashboard/ParallaxHero';
-import { RecentSessionsCard } from '../components/dashboard/RecentSessionsCard';
-import { PlayerLevelCard } from '../components/gamification/PlayerLevelCard';
-import { AnimeCompanion } from '../components/gamification/AnimeCompanion';
-import { DailyMissionPanel } from '../components/gamification/DailyMissionPanel';
+import { ALL_STAGES, isStageUnlocked } from '../data/curriculum';
+import { getLocalDateKey } from '../data/missions/dailyMissions';
+import { buildTodaysPlan } from '../utils/todayPlan';
+import { computeWeeklyReview } from '../utils/features6E4';
+import { resolveHanaSituation } from '../data/companion/dialogue';
+import { Card } from '../components/ui';
+import { BreakReminderBanner } from '../components/common/BreakReminderBanner';
 import { ActivityCalendar } from '../components/gamification/ActivityCalendar';
+import { RecentSessionsCard } from '../components/dashboard/RecentSessionsCard';
+import { WeeklyReviewCard } from '../components/analytics/WeeklyReviewCard';
+import { DashboardHero } from '../components/dashboard/DashboardHero';
+import { LearningPriorityCard } from '../components/dashboard/LearningPriorityCard';
+import { GamesSpotlight } from '../components/dashboard/GamesSpotlight';
+import { DashboardStats } from '../components/dashboard/DashboardStats';
+import { DashboardMissions } from '../components/dashboard/DashboardMissions';
+import { DashboardAchievements } from '../components/dashboard/DashboardAchievements';
+import { AnimalRankCard } from '../components/animal/AnimalRankCard';
 
 export function Dashboard() {
   const navigate = useNavigate();
-  const { sessions, summary, settings } = useApp();
-  const { levelInfo, equippedTitle, companionMood, dailyMissions, claimMission, streaks } =
-    useGamificationContext();
-  const adaptive = useAdaptiveLearning();
+  const {
+    sessions,
+    summary,
+    stageProgress,
+    stageAttempts,
+    stageUnlocks,
+    lessonsProgress,
+    keyboardStats,
+    adaptiveProgress,
+    timingStats,
+    settings,
+    animalRankState,
+    animalRankStatus,
+  } = useApp();
+  const {
+    levelInfo,
+    companionMood,
+    dailyMissions,
+    claimMission,
+    streaks,
+    gameHistory,
+  } = useGamificationContext();
   const { achievements } = useAchievements();
 
-  const recentUnlocked = achievements
-    .filter((a) => a.unlocked)
-    .sort((a, b) => new Date(b.unlockedAt) - new Date(a.unlockedAt))
-    .slice(0, 4);
-
-  const dailyPct = Math.min(
-    100,
-    Math.round((summary.todayMinutes / Math.max(1, settings.dailyGoalMinutes)) * 100)
+  const weeklyReview = useMemo(
+    () => computeWeeklyReview({ sessions, keyboardStats, adaptiveProgress }),
+    [sessions, keyboardStats, adaptiveProgress]
   );
 
-  return (
-    <div className="space-y-6">
-      {/* Top Row: Companion & Player Level */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <AnimeCompanion
-          companionMood={companionMood}
-          stats={{
-            latestWpm: summary.latestWpm,
-            bestWpm: summary.bestWpm,
-            avgAccuracy: summary.avgAccuracy,
-            streakDays: streaks.currentStreak,
-          }}
-        />
-        <PlayerLevelCard levelInfo={levelInfo} equippedTitle={equippedTitle} />
-      </div>
+  const todayKey = getLocalDateKey();
+  const todaysPlan = useMemo(
+    () =>
+      buildTodaysPlan({
+        dateKey: todayKey,
+        sessions,
+        stageProgress,
+        stageAttempts,
+        stageUnlocks,
+        lessonsProgress,
+        keyboardStats,
+        adaptiveProgress,
+        timingStats,
+      }),
+    [
+      todayKey,
+      sessions,
+      stageProgress,
+      stageAttempts,
+      stageUnlocks,
+      lessonsProgress,
+      keyboardStats,
+      adaptiveProgress,
+      timingStats,
+    ]
+  );
 
-      {/* Parallax Welcome Hero */}
-      <ParallaxHero
-        todayMinutes={summary.todayMinutes}
-        dailyGoalMinutes={settings.dailyGoalMinutes}
-        dailyPct={dailyPct}
-        onStartPractice={() => navigate('/quick-test')}
-        onOpenAcademy={() => navigate('/lessons')}
+  const completedStages = useMemo(
+    () => ALL_STAGES.filter((s) => stageProgress[s.id]?.completed).length,
+    [stageProgress]
+  );
+
+  const activeStage = useMemo(() => {
+    const nextIncomplete = ALL_STAGES.find(
+      (s) => !stageProgress[s.id]?.completed && isStageUnlocked(s, stageProgress, stageUnlocks)
+    );
+    return nextIncomplete || ALL_STAGES[0];
+  }, [stageProgress, stageUnlocks]);
+
+  const completedLessonsCount = useMemo(
+    () => Object.values(lessonsProgress || {}).filter((l) => l?.completed).length,
+    [lessonsProgress]
+  );
+
+  const hasProgress =
+    summary.totalSessions > 0 || completedStages > 0 || completedLessonsCount > 0;
+
+  const continueTarget = todaysPlan.continueTarget;
+  const hanaExpression = resolveHanaSituation({
+    mood: companionMood?.mood,
+    latestWpm: summary.latestWpm,
+    avgAccuracy: summary.avgAccuracy,
+  });
+  const hanaMessage =
+    companionMood?.message ||
+    (hasProgress
+      ? `Last session: ${summary.latestWpm} WPM. Ready for ${continueTarget.subtitle}?`
+      : 'Start with Stage 1 to build comfortable home-row muscle memory.');
+
+  return (
+    <div className="kp-density-stack">
+      {/* 1. Welcome / Continue Learning */}
+      <DashboardHero
+        hasProgress={hasProgress}
+        hanaExpression={hanaExpression}
+        hanaMessage={hanaMessage}
+        levelInfo={levelInfo}
+        continueTarget={continueTarget}
+        onContinue={() => navigate(continueTarget.to)}
       />
 
-      {/* Core Metrics Grid: 2 cols on mobile, 4 cols on lg */}
-      <section aria-label="Typing statistics" className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <StatTile
-          label="Current Speed"
-          value={summary.totalSessions > 0 ? `${summary.latestWpm} WPM` : '—'}
-          sub={
-            summary.totalSessions > 0
-              ? `Avg ${summary.avgWpm} • Best ${summary.bestWpm} WPM`
-              : 'Complete a test to measure'
-          }
-          icon={Gauge}
-          accent="text-purple-500"
-        />
-        <StatTile
-          label="Average Accuracy"
-          value={summary.totalSessions > 0 ? `${summary.avgAccuracy}%` : '—'}
-          sub={
-            summary.totalSessions > 0
-              ? `Across ${pluralize(summary.totalSessions, 'session')}`
-              : 'Keystroke precision tracker'
-          }
-          icon={CheckCircle2}
-          accent="text-blue-500"
-        />
-        <StatTile
-          label="Practice Time"
-          value={`${summary.totalPracticeMinutes} min`}
-          sub={`${summary.todayMinutes} min practiced today`}
-          icon={Clock}
-          accent="text-emerald-500"
-        />
-        <button
-          type="button"
-          onClick={() => navigate('/analytics')}
-          className="text-left cursor-pointer group"
-          title="View full activity & streak breakdown in Analytics"
-        >
-          <StatTile
-            label="Daily Goal"
-            value={`${dailyPct}%`}
-            sub={`Best streak: ${pluralize(streaks.longestStreak, 'day')}`}
-            icon={CalendarCheck}
-            accent="text-pink-500"
-            interactive
-            className="h-full"
+      {/* 2. Your Next Lesson (Most Important Section) */}
+      <LearningPriorityCard
+        hasProgress={hasProgress}
+        stage={activeStage}
+        completedStages={completedStages}
+        totalStages={ALL_STAGES.length}
+        onStartStage={() =>
+          navigate(activeStage ? `/academy/${activeStage.id}` : '/lessons')
+        }
+        onBrowseLessons={() => navigate('/lessons')}
+      />
+
+      {/* 3. Typing Games */}
+      <GamesSpotlight
+        gameHistory={gameHistory}
+        onPlayGame={(gameId) => navigate('/games', { state: { autoGameId: gameId } })}
+        onViewAllGames={() => navigate('/games')}
+      />
+
+      {/* 4. Performance Statistics */}
+      <DashboardStats summary={summary} />
+
+      {/* 4B. Animal Speed Rank */}
+      <AnimalRankCard
+        status={animalRankStatus?.current}
+        historyState={animalRankState}
+        variant={settings?.animalRankDisplay || 'detailed'}
+      />
+
+      {/* 5. Daily Missions & Achievements */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <div className="lg:col-span-7">
+          <DashboardMissions
+            missions={dailyMissions}
+            onClaim={claimMission}
+            onViewAll={() => navigate('/daily-missions')}
           />
-        </button>
-      </section>
-
-      {/* Daily Missions */}
-      <DailyMissionPanel missions={dailyMissions} onClaim={claimMission} />
-
-      {/* Activity Calendar */}
-      <ActivityCalendar streaks={streaks} />
-
-      {/* Weak-Key Recommendation + Recent Achievements + Recent Sessions */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="space-y-4">
-          <Card as="section" className="p-5 space-y-3">
-            <div className="flex items-center gap-2">
-              <Target className="w-4 h-4 text-pink-500" aria-hidden="true" />
-              <h2 className="text-base font-bold">Weak-Key Focus</h2>
-            </div>
-            <p className="text-xs leading-relaxed" style={{ color: 'var(--kp-text-muted)' }}>
-              {adaptive.recommendations[0]?.text}
-            </p>
-            <button
-              type="button"
-              onClick={() => navigate('/weak-keys')}
-              className="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
-              style={{ backgroundColor: 'var(--kp-bg-subtle)', color: 'var(--kp-accent)' }}
-            >
-              Open Weak Keys
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
-          </Card>
-
-          <Card as="section" className="p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Trophy className="w-4 h-4 text-amber-400" aria-hidden="true" />
-                <h2 className="text-base font-bold">Recent Badges</h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate('/achievements')}
-                className="min-h-11 px-2 text-xs font-bold cursor-pointer"
-                style={{ color: 'var(--kp-accent)' }}
-              >
-                View All
-              </button>
-            </div>
-            {recentUnlocked.length === 0 ? (
-              <p className="text-xs" style={{ color: 'var(--kp-text-muted)' }}>
-                Complete your first test or lesson to unlock your first badge!
-              </p>
-            ) : (
-              <ul className="space-y-2">
-                {recentUnlocked.map((b) => (
-                  <li
-                    key={b.id}
-                    className="rounded-xl border px-3 py-2 flex items-center justify-between text-xs"
-                    style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
-                  >
-                    <span className="font-bold">{b.name}</span>
-                    <span style={{ color: 'var(--kp-accent)' }}>+{b.xp} XP</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
         </div>
+        <div className="lg:col-span-5">
+          <DashboardAchievements
+            achievements={achievements}
+            onViewAll={() => navigate('/achievements')}
+          />
+        </div>
+      </div>
 
-        <div className="md:col-span-2">
+      {/* Break Reminder & Sunday Weekly Review */}
+      <BreakReminderBanner />
+      {weeklyReview.isSunday && <WeeklyReviewCard review={weeklyReview} />}
+
+      {/* 6. Activity Calendar & Recent Sessions (Balanced 2-Column) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <div className="lg:col-span-6">
+          <ActivityCalendar streaks={streaks} compact />
+        </div>
+        <div className="lg:col-span-6">
           <RecentSessionsCard
             sessions={sessions}
             onStartPractice={() => navigate('/quick-test')}
           />
         </div>
       </div>
+
+      {/* 7. Optional Practice Shortcuts */}
+      <Card as="section" aria-label="Optional practice shortcuts" className="p-3.5 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-xs font-extrabold uppercase tracking-wider" style={{ color: 'var(--kp-text-soft)' }}>
+            More Practice
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { label: 'Weak Keys', to: '/weak-keys', icon: Target },
+              { label: 'Programmer Mode', to: '/programmer', icon: Code2 },
+              { label: 'Custom Passages', to: '/passages', icon: FileText },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.to}
+                  type="button"
+                  onClick={() => navigate(item.to)}
+                  className="min-h-10 rounded-xl border px-3 py-1.5 inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--kp-bg-subtle)',
+                    borderColor: 'var(--kp-border)',
+                    color: 'var(--kp-text)',
+                  }}
+                >
+                  <Icon className="w-3.5 h-3.5" style={{ color: 'var(--kp-accent)' }} aria-hidden="true" />
+                  <span>{item.label}</span>
+                  <ArrowRight className="w-3 h-3 opacity-65" aria-hidden="true" />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </Card>
     </div>
   );
 }

@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { KEYS } from '../utils/storage';
+import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
+import { KEYS, getSettings } from '../utils/storage';
+import { resolveScheduledTheme } from '../utils/themeScheduler';
 
 const ThemeContext = createContext(null);
 
@@ -61,6 +62,54 @@ export const THEME_OPTIONS = [
     swatches: ['#081024', '#101c3a', '#fbbf24', '#60a5fa'],
   },
   {
+    id: 'shonen-sunrise',
+    label: 'Shonen Sunrise',
+    description: 'Warm amber cream with fiery tangerine & crimson sparks',
+    scheme: 'light',
+    themeColor: '#fff9f2',
+    swatches: ['#fff9f2', '#ffedd5', '#c2410c', '#e11d48'],
+  },
+  {
+    id: 'magical-star',
+    label: 'Magical Star',
+    description: 'Pastel prism lavender with starlight magenta accents',
+    scheme: 'light',
+    themeColor: '#f7f3ff',
+    swatches: ['#f7f3ff', '#ede4ff', '#9333ea', '#db2777'],
+  },
+  {
+    id: 'mecha-neon',
+    label: 'Mecha Neon',
+    description: 'Dark tungsten cockpit with hazard amber & plasma cyan',
+    scheme: 'dark',
+    themeColor: '#0b1016',
+    swatches: ['#0b1016', '#121a24', '#f59e0b', '#22d3ee'],
+  },
+  {
+    id: 'moonlit-shrine',
+    label: 'Moonlit Shrine',
+    description: 'Midnight indigo with torii vermilion & floating lanterns',
+    scheme: 'dark',
+    themeColor: '#0c0e1d',
+    swatches: ['#0c0e1d', '#141830', '#fb7185', '#fbbf24'],
+  },
+  {
+    id: 'meadow-breeze',
+    label: 'Meadow Breeze',
+    description: 'Sunlit emerald ivory with drifting spring petals',
+    scheme: 'light',
+    themeColor: '#f3fbf6',
+    swatches: ['#f3fbf6', '#dcfce7', '#047857', '#0284c7'],
+  },
+  {
+    id: 'retro-cel',
+    label: 'Retro Cel ’90s',
+    description: 'Warm cel-paper cream, crisp ink outlines & VHS cobalt',
+    scheme: 'light',
+    themeColor: '#faf3e0',
+    swatches: ['#faf3e0', '#fffdf5', '#1d4ed8', '#be123c'],
+  },
+  {
     id: 'system',
     label: 'System',
     description: 'Follow OS appearance',
@@ -93,6 +142,17 @@ function applyThemeToDOM(theme) {
 
 function readStoredTheme() {
   try {
+    const s = getSettings();
+    if (s.themeScheduleEnabled) {
+      const scheduled = resolveScheduledTheme({
+        enabled: true,
+        dayTheme: s.themeScheduleDay,
+        nightTheme: s.themeScheduleNight,
+        dayStart: s.themeScheduleDayStart,
+        nightStart: s.themeScheduleNightStart,
+      });
+      if (scheduled && VALID_THEME_IDS.has(scheduled)) return scheduled;
+    }
     const stored = localStorage.getItem(KEYS.THEME);
     if (stored && VALID_THEME_IDS.has(stored) && stored !== 'system') {
       return stored;
@@ -108,8 +168,20 @@ export function ThemeProvider({ children }) {
 
   const setTheme = useCallback((nextTheme) => {
     const valid = VALID_THEME_IDS.has(nextTheme) ? nextTheme : 'anime';
-    setThemeState(valid);
-    applyThemeToDOM(valid);
+    const commit = () => {
+      setThemeState(valid);
+      applyThemeToDOM(valid);
+    };
+    const canViewTransition =
+      typeof document !== 'undefined' &&
+      typeof document.startViewTransition === 'function' &&
+      document.documentElement.dataset.motion === 'full' &&
+      !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (canViewTransition) {
+      document.startViewTransition(commit);
+    } else {
+      commit();
+    }
     try {
       if (valid === 'system') {
         localStorage.removeItem(KEYS.THEME);
@@ -124,6 +196,28 @@ export function ThemeProvider({ children }) {
   useEffect(() => {
     applyThemeToDOM(theme);
   }, [theme]);
+
+  const syncScheduledTheme = useCallback((overrideSettings = null) => {
+    const s = overrideSettings || getSettings();
+    if (!s.themeScheduleEnabled) return;
+    const next = resolveScheduledTheme({
+      enabled: true,
+      dayTheme: s.themeScheduleDay,
+      nightTheme: s.themeScheduleNight,
+      dayStart: s.themeScheduleDayStart,
+      nightStart: s.themeScheduleNightStart,
+    });
+    if (next && VALID_THEME_IDS.has(next) && next !== theme) {
+      setThemeState(next);
+      applyThemeToDOM(next);
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    syncScheduledTheme();
+    const timer = setInterval(() => syncScheduledTheme(), 60000);
+    return () => clearInterval(timer);
+  }, [syncScheduledTheme]);
 
   const refreshThemeFromStorage = useCallback(() => {
     const next = readStoredTheme();
@@ -144,8 +238,13 @@ export function ThemeProvider({ children }) {
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
+  const contextValue = useMemo(
+    () => ({ theme, setTheme, themes: THEME_OPTIONS, refreshThemeFromStorage, syncScheduledTheme }),
+    [theme, setTheme, refreshThemeFromStorage, syncScheduledTheme]
+  );
+
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, themes: THEME_OPTIONS, refreshThemeFromStorage }}>
+    <ThemeContext.Provider value={contextValue}>
       {children}
     </ThemeContext.Provider>
   );

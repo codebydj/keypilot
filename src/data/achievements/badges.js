@@ -2,10 +2,18 @@ export const ACHIEVEMENT_CATEGORIES = [
   'All',
   'First Steps',
   'Speed',
+  'Typing Speed',
   'Accuracy',
+  'Accuracy Mastery',
   'Consistency',
+  'Practice Time',
   'Curriculum',
+  'Academy Progress',
+  'Lessons',
   'Keyboard Mastery',
+  'Weak-Key Improvement',
+  'Games',
+  'Programmer Mode',
   'Persistence',
   'Special',
   'Secret',
@@ -16,6 +24,7 @@ export const RARITY_CONFIG = {
   Rare: { label: 'Rare', color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.15)' },
   Epic: { label: 'Epic', color: '#a855f7', bg: 'rgba(168, 85, 247, 0.16)' },
   Legendary: { label: 'Legendary', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.18)' },
+  Mythic: { label: 'Mythic', color: '#ec4899', bg: 'rgba(236, 72, 153, 0.18)' },
 };
 
 export const BADGES = [

@@ -1,26 +1,30 @@
 import { useState, useMemo } from 'react';
-import { BarChart3, RotateCcw, Trash2, Play } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { BarChart3, RotateCcw, Trash2, Play, Code2 } from 'lucide-react';
 import { PageHeader, Card, StatTile } from '../components/ui';
 import { useApp } from '../context/AppContext';
 import { useGamificationContext } from '../context/GamificationContext';
 import { useAdaptiveLearning } from '../hooks/useAdaptiveLearning';
+import { computeWeeklyReview } from '../utils/features6E4';
 import {
   ANALYTICS_RANGES,
   filterSessionsByRange,
   computeAnalyticsSummary,
+  computeCodeMetricsSummary,
   buildTrendSeries,
   buildDailyDurationSeries,
 } from '../utils/analyticsMetrics';
 import { summarizeMistakes, buildMistakeReplayPassage } from '../utils/mistakeReplay';
 import { AnalyticsCharts } from '../components/analytics/AnalyticsCharts';
+import { WeeklyReviewCard } from '../components/analytics/WeeklyReviewCard';
 import { ActivityCalendar } from '../components/gamification/ActivityCalendar';
-import { VirtualKeyboard } from '../components/keyboard/VirtualKeyboard';
-import { KeyboardLegend } from '../components/keyboard/KeyboardLegend';
+import { SpeedProfilePanel } from '../components/adaptive/SpeedProfilePanel';
 import { useTypingEngine } from '../hooks/useTypingEngine';
 import { TypingArea } from '../components/typing/TypingArea';
 
 export function AnalyticsPage() {
-  const { sessions, lessonsProgress, stageProgress, keyboardStats } = useApp();
+  const navigate = useNavigate();
+  const { sessions, lessonsProgress, stageProgress, adaptiveProgress, keyboardStats, timingStats } = useApp();
   const { streaks, mistakeHistory, clearMistakes } = useGamificationContext();
   const adaptive = useAdaptiveLearning();
 
@@ -37,6 +41,11 @@ export function AnalyticsPage() {
     [filteredSessions, lessonsProgress, stageProgress]
   );
 
+  const codeStats = useMemo(
+    () => computeCodeMetricsSummary(filteredSessions),
+    [filteredSessions]
+  );
+
   const trendSeries = useMemo(() => buildTrendSeries(filteredSessions), [filteredSessions]);
   const dailySeries = useMemo(() => buildDailyDurationSeries(filteredSessions), [filteredSessions]);
   const weakKeysData = useMemo(
@@ -49,6 +58,11 @@ export function AnalyticsPage() {
   );
 
   const mistakeSummary = useMemo(() => summarizeMistakes(mistakeHistory), [mistakeHistory]);
+
+  const weeklyReview = useMemo(
+    () => computeWeeklyReview({ sessions, keyboardStats, adaptiveProgress }),
+    [sessions, keyboardStats, adaptiveProgress]
+  );
 
   const replayEngine = useTypingEngine({
     passageText: replayPassage,
@@ -75,7 +89,7 @@ export function AnalyticsPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="kp-density-stack">
       <PageHeader
         title="Typing Analytics"
         subtitle="Real performance trends, activity consistency, and mistake replay from your local records."
@@ -109,31 +123,74 @@ export function AnalyticsPage() {
         }
       />
 
-      {/* Summary Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      {/* Summary Cards First (5 cols on lg so all 10 fit in 2 compact rows above the fold) */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
         {statCards.map((c) => (
           <StatTile key={c.label} label={c.label} value={c.value} />
         ))}
       </div>
 
-      {/* Recharts Visuals */}
+      {/* Recharts Visuals Immediately Below Summary */}
       <AnalyticsCharts
         trendSeries={trendSeries}
         dailySeries={dailySeries}
         weakKeysData={weakKeysData}
       />
 
+      {/* Weekly Review (On-demand anytime) */}
+      <WeeklyReviewCard review={weeklyReview} />
+
+      {/* Programmer & Code Metrics */}
+      <Card as="section" aria-label="Programmer code metrics" className="kp-density-card space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold flex items-center gap-2">
+            <Code2 className="w-4 h-4" style={{ color: 'var(--kp-accent)' }} aria-hidden="true" />
+            Programmer &amp; Code Metrics
+          </h2>
+          <button
+            type="button"
+            onClick={() => navigate('/programmer')}
+            className="min-h-10 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer"
+            style={{
+              backgroundColor: 'var(--kp-bg-subtle)',
+              borderColor: 'var(--kp-border)',
+              color: 'var(--kp-accent)',
+            }}
+          >
+            Open Programmer Mode
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <StatTile label="Code Sessions" value={codeStats.codeSessionsCount} />
+          <StatTile
+            label="Symbol Accuracy"
+            value={codeStats.avgSymbolAccuracy !== null ? `${codeStats.avgSymbolAccuracy}%` : '—'}
+          />
+          <StatTile
+            label="Bracket-Pair Accuracy"
+            value={
+              codeStats.avgBracketPairAccuracy !== null
+                ? `${codeStats.avgBracketPairAccuracy}%`
+                : '—'
+            }
+          />
+          <StatTile label="Indent Errors" value={codeStats.totalIndentErrors} />
+        </div>
+      </Card>
+
       {/* Activity Calendar */}
       <ActivityCalendar streaks={streaks} />
 
-      {/* Keyboard Accuracy Snapshot */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold">Keyboard Accuracy Overview</h2>
-          <KeyboardLegend mode="heatmap" />
-        </div>
-        <VirtualKeyboard heatmapMode keyboardStats={keyboardStats} />
-      </section>
+      {/* Speed Profile & Keyboard Accuracy/Latency Heatmap */}
+      <SpeedProfilePanel
+        analysis={adaptive}
+        keyboardStats={keyboardStats}
+        timingStats={timingStats}
+        defaultHeatmapType="accuracy"
+        onDrillSlowBigrams={() => navigate('/weak-keys?drill=bigrams')}
+        onDrillKey={() => navigate('/weak-keys?tab=speed')}
+      />
 
       {/* Mistake Replay */}
       <section

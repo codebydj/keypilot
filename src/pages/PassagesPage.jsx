@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   FileText,
   Plus,
@@ -34,6 +35,7 @@ const STORAGE_WARN_BYTES = 3.8 * 1024 * 1024; // ~4 MB threshold
 
 export function PassagesPage() {
   const { summary } = useApp();
+  const location = useLocation();
 
   const [passages, setPassages] = useState(() => getCustomPassages());
   const [storageSummary, setStorageSummary] = useState(() => ({
@@ -52,6 +54,32 @@ export function PassagesPage() {
   const [editingPassage, setEditingPassage] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [runningState, setRunningState] = useState(null); // { passage, isLibrary }
+
+  useEffect(() => {
+    const st = location.state;
+    if (!st || typeof st !== 'object') return;
+    const pool = [...passages, ...ALL_STARTER_PASSAGES];
+    if (st.autoPassageId) {
+      const target = pool.find((p) => p.id === st.autoPassageId);
+      if (target) {
+        setRunningState({
+          passage: target,
+          isLibrary: passages.some((p) => p.id === target.id),
+        });
+      }
+    } else if (st.autoRandomFromId) {
+      const candidates = pool.filter((p) => p.id !== st.autoRandomFromId);
+      const next = candidates.length
+        ? candidates[Math.floor(Math.random() * candidates.length)]
+        : pool[0];
+      if (next) {
+        setRunningState({
+          passage: next,
+          isLibrary: passages.some((p) => p.id === next.id),
+        });
+      }
+    }
+  }, [location.state]);
 
   const refreshPassages = useCallback(async (nextList) => {
     setPassages(nextList);
@@ -169,6 +197,7 @@ export function PassagesPage() {
         isLibraryPassage={runningState.isLibrary}
         onRecordRun={handleRecordRun}
         onBack={() => setRunningState(null)}
+        backTo="/passages"
       />
     );
   }
@@ -179,7 +208,7 @@ export function PassagesPage() {
   const nearQuota = (storageSummary.localStorageBytes || 0) >= STORAGE_WARN_BYTES;
 
   return (
-    <div className="space-y-6">
+    <div className="kp-density-stack">
       <PageHeader
         title="Custom Passages"
         subtitle="Paste your own prose, study notes, or code snippets—or copy from CS starter packs."
@@ -203,8 +232,8 @@ export function PassagesPage() {
         }
       />
 
-      {/* Storage indicator */}
-      <Card className="p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      {/* Compact Storage indicator */}
+      <Card className="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: 'var(--kp-text-muted)' }}>
             <HardDrive className="w-4 h-4" style={{ color: 'var(--kp-accent)' }} aria-hidden="true" />

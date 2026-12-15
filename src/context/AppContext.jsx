@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useMemo, useCallback, useEffect } from 'react';
+import { createContext, useContext, useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
   getSessions,
   saveSession,
@@ -7,8 +7,10 @@ import {
   saveSettings,
   getKeyStats,
   getKeyboardStats,
-  recordKeyboardAttempt,
+  getTimingStats,
+  recordKeyboardAttemptsBatch,
   clearKeyboardStats,
+  clearTimingStats,
   getGamification,
   getLessonsProgress,
   saveLessonProgress,
@@ -21,24 +23,19 @@ import {
   computeTodayStats,
   computeTotalPracticeMinutes,
   computeStreakDays,
+  getAnimalRankState,
+  saveAnimalRankState,
 } from '../utils/storage';
+import { reconcileAnimalRankState } from '../utils/animalRank';
+import { normalizeKeyForStats } from '../utils/keyboardMetrics';
+import { registerPreFlushHook } from '../utils/deferredPersistence';
+import { resolveDensityMode } from '../utils/uiDensity';
+
+import { ALL_ROUTE_META } from '../data/navigation';
 
 const AppContext = createContext(null);
 
-export const NAV_ITEMS = [
-  { id: 'dashboard', label: 'Dashboard', path: '/' },
-  { id: 'quick-test', label: 'Quick Test', path: '/quick-test' },
-  { id: 'lessons', label: 'Lessons', path: '/lessons' },
-  { id: 'passages', label: 'Passages', path: '/passages' },
-  { id: 'keyboard', label: 'Keyboard', path: '/keyboard' },
-  { id: 'weak-keys', label: 'Weak Keys', path: '/weak-keys' },
-  { id: 'analytics', label: 'Analytics', path: '/analytics' },
-  { id: 'achievements', label: 'Achievements', path: '/achievements' },
-  { id: 'daily-missions', label: 'Missions', path: '/daily-missions' },
-  { id: 'inventory', label: 'Inventory', path: '/inventory' },
-  { id: 'games', label: 'Games', path: '/games' },
-  { id: 'settings', label: 'Settings', path: '/settings' },
-];
+export const NAV_ITEMS = ALL_ROUTE_META;
 
 export function AppProvider({ children }) {
   const [sessions, setSessions] = useState(() => getSessions());
@@ -51,7 +48,58 @@ export function AppProvider({ children }) {
   const [stageProgress, setStageProgress] = useState(() => getStageProgress());
   const [stageAttempts, setStageAttempts] = useState(() => getStageAttempts());
   const [stageUnlocks, setStageUnlocks] = useState(() => getStageUnlocks());
+  const [timingStats, setTimingStats] = useState(() => getTimingStats());
+  const [animalRankState, setAnimalRankState] = useState(() => getAnimalRankState());
   const [lastRecordedSession, setLastRecordedSession] = useState(null);
+  const [isFocusMode, setIsFocusMode] = useState(false);
+
+  const pendingKeyStatsRef = useRef({});
+  const keyboardStatsRef = useRef(keyboardStats);
+  keyboardStatsRef.current = keyboardStats;
+
+  const flushPendingKeyStatsSync = useCallback(() => {
+    const batch = pendingKeyStatsRef.current;
+    const keys = Object.keys(batch);
+    if (keys.length === 0) return keyboardStatsRef.current;
+    pendingKeyStatsRef.current = {};
+    const updated = recordKeyboardAttemptsBatch(batch);
+    keyboardStatsRef.current = updated;
+    setKeyboardStats(updated);
+    return updated;
+  }, []);
+
+  const getKeyboardStatsSnapshot = useCallback(() => {
+    const batch = pendingKeyStatsRef.current;
+    const keys = Object.keys(batch);
+    if (keys.length === 0) return keyboardStatsRef.current;
+    const snapshot = { ...keyboardStatsRef.current };
+    for (const key of keys) {
+      const delta = batch[key];
+      const prev = snapshot[key] || { total: 0, correct: 0, incorrect: 0, accuracy: 100, lastPracticedAt: null };
+      const total = prev.total + delta.total;
+      const correct = prev.correct + delta.correct;
+      const incorrect = prev.incorrect + delta.incorrect;
+      snapshot[key] = {
+        total,
+        correct,
+        incorrect,
+        accuracy: total > 0 ? Math.round((correct / total) * 1000) / 10 : 100,
+        lastPracticedAt: delta.lastPracticedAt,
+      };
+    }
+    return snapshot;
+  }, []);
+
+  useEffect(() => {
+    const unregister = registerPreFlushHook(flushPendingKeyStatsSync);
+    return unregister;
+  }, [flushPendingKeyStatsSync]);
+
+  useEffect(() => {
+    if (!isFocusMode) {
+      flushPendingKeyStatsSync();
+    }
+  }, [isFocusMode, flushPendingKeyStatsSync]);
 
   useEffect(() => {
     let active = true;
@@ -60,19 +108,38 @@ export function AppProvider({ children }) {
         setSessions(res.sessions);
       }
     });
+    const onTimingUpdated = () => {
+      if (active) setTimingStats(getTimingStats());
+    };
+    window.addEventListener('kp-timing-updated', onTimingUpdated);
     return () => {
       active = false;
+      window.removeEventListener('kp-timing-updated', onTimingUpdated);
     };
   }, []);
 
+  // Apply UI density token attribute cleanly based on settings.density and viewport height
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return undefined;
+    const apply = () => {
+      const resolved = resolveDensityMode(settings.density, window.innerHeight);
+      document.documentElement.dataset.density = resolved;
+    };
+    apply();
+    window.addEventListener('resize', apply, { passive: true });
+    return () => window.removeEventListener('resize', apply);
+  }, [settings.density]);
+
   const recordSession = useCallback((session) => {
+    flushPendingKeyStatsSync();
     const updated = saveSession(session);
     setSessions(updated);
     setLastRecordedSession(session);
     return updated;
-  }, []);
+  }, [flushPendingKeyStatsSync]);
 
   const recordLessonCompletion = useCallback((lesson, result) => {
+    flushPendingKeyStatsSync();
     const updatedProgress = saveLessonProgress(lesson.id, result);
     setLessonsProgress(updatedProgress);
 
@@ -96,7 +163,7 @@ export function AppProvider({ children }) {
     });
     setSessions(updatedSessions);
     return updatedProgress;
-  }, []);
+  }, [flushPendingKeyStatsSync]);
 
   const updateSettings = useCallback((partial) => {
     const next = saveSettings(partial);
@@ -105,31 +172,48 @@ export function AppProvider({ children }) {
   }, []);
 
   const recordKeyAttempt = useCallback((expectedChar, isCorrect) => {
-    const updated = recordKeyboardAttempt(expectedChar, isCorrect);
-    setKeyboardStats(updated);
-    return updated;
+    const normalized = normalizeKeyForStats(expectedChar);
+    if (!normalized) return;
+    const prev = pendingKeyStatsRef.current[normalized] || { total: 0, correct: 0, incorrect: 0, lastPracticedAt: null };
+    pendingKeyStatsRef.current[normalized] = {
+      total: prev.total + 1,
+      correct: prev.correct + (isCorrect ? 1 : 0),
+      incorrect: prev.incorrect + (isCorrect ? 0 : 1),
+      lastPracticedAt: new Date().toISOString(),
+    };
   }, []);
 
   const resetKeyboardStats = useCallback(() => {
+    pendingKeyStatsRef.current = {};
     const cleared = clearKeyboardStats();
+    keyboardStatsRef.current = cleared;
     setKeyboardStats(cleared);
     return cleared;
   }, []);
 
+  const resetTimingStats = useCallback(() => {
+    const cleared = clearTimingStats();
+    setTimingStats(cleared);
+    return cleared;
+  }, []);
+
   const recordAdaptiveDrill = useCallback((payload) => {
+    flushPendingKeyStatsSync();
     const nextAdaptive = saveAdaptiveDrillResult(payload);
     setAdaptiveProgress(nextAdaptive);
     return nextAdaptive;
-  }, []);
+  }, [flushPendingKeyStatsSync]);
 
-  const recordStageResult = useCallback((stage, evaluation, metrics) => {
-    const res = saveStageAttemptAndProgress(stage, evaluation, metrics);
+  const recordStageResult = useCallback((stage, evaluation, metrics, sessionId = null) => {
+    flushPendingKeyStatsSync();
+    const stableId = sessionId || `stage_${stage.id}_${Date.now()}`;
+    const res = saveStageAttemptAndProgress(stage, evaluation, metrics, stableId);
     setStageProgress(res.stageProgress);
     setStageAttempts(res.stageAttempts);
     setStageUnlocks(res.stageUnlocks);
 
     const updatedSessions = saveSession({
-      id: `stage_${Date.now()}`,
+      id: stableId,
       type: 'stage',
       stageId: stage.id,
       timestamp: new Date().toISOString(),
@@ -148,19 +232,22 @@ export function AppProvider({ children }) {
     });
     setSessions(updatedSessions);
     return res;
-  }, []);
+  }, [flushPendingKeyStatsSync]);
 
   const refreshFromStorage = useCallback(() => {
+    pendingKeyStatsRef.current = {};
     setSessions(getSessions());
     setSettings(getSettings());
     setKeyStats(getKeyStats());
     setKeyboardStats(getKeyboardStats());
+    setTimingStats(getTimingStats());
     setGamification(getGamification());
     setLessonsProgress(getLessonsProgress());
     setAdaptiveProgress(getAdaptiveProgress());
     setStageProgress(getStageProgress());
     setStageAttempts(getStageAttempts());
     setStageUnlocks(getStageUnlocks());
+    setAnimalRankState(getAnimalRankState());
   }, []);
 
   const refreshFromStorageAsync = useCallback(async () => {
@@ -169,14 +256,42 @@ export function AppProvider({ children }) {
     setSettings(getSettings());
     setKeyStats(getKeyStats());
     setKeyboardStats(getKeyboardStats());
+    setTimingStats(getTimingStats());
     setGamification(getGamification());
     setLessonsProgress(getLessonsProgress());
     setAdaptiveProgress(getAdaptiveProgress());
     setStageProgress(getStageProgress());
     setStageAttempts(getStageAttempts());
     setStageUnlocks(getStageUnlocks());
+    setAnimalRankState(getAnimalRankState());
     return hydrated;
   }, []);
+
+  const animalRankReconcile = useMemo(
+    () => reconcileAnimalRankState(sessions, animalRankState),
+    [sessions, animalRankState]
+  );
+
+  useEffect(() => {
+    const next = animalRankReconcile.state;
+    if (
+      next.highestRankId !== animalRankState.highestRankId ||
+      next.highestWpm !== animalRankState.highestWpm
+    ) {
+      saveAnimalRankState(next);
+      setAnimalRankState(next);
+    }
+  }, [animalRankReconcile, animalRankState]);
+
+  const acknowledgeAnimalRankUpgrade = useCallback(() => {
+    const rankId = animalRankReconcile.current?.rank?.id;
+    if (!rankId) return;
+    const next = saveAnimalRankState({
+      ...animalRankReconcile.state,
+      lastNotifiedRankId: rankId,
+    });
+    setAnimalRankState(next);
+  }, [animalRankReconcile]);
 
   const summary = useMemo(() => {
     const totalSessions = sessions.length;
@@ -209,35 +324,73 @@ export function AppProvider({ children }) {
     };
   }, [sessions]);
 
-  return (
-    <AppContext.Provider
-      value={{
-        sessions,
-        settings,
-        keyStats,
-        keyboardStats,
-        gamification,
-        lessonsProgress,
-        adaptiveProgress,
-        stageProgress,
-        stageAttempts,
-        stageUnlocks,
-        summary,
-        lastRecordedSession,
-        recordSession,
-        recordLessonCompletion,
-        recordAdaptiveDrill,
-        recordStageResult,
-        recordKeyAttempt,
-        resetKeyboardStats,
-        updateSettings,
-        refreshFromStorage,
-        refreshFromStorageAsync,
-      }}
-    >
-      {children}
-    </AppContext.Provider>
+  const contextValue = useMemo(
+    () => ({
+      sessions,
+      settings,
+      keyStats,
+      keyboardStats,
+      timingStats,
+      gamification,
+      lessonsProgress,
+      adaptiveProgress,
+      stageProgress,
+      stageAttempts,
+      stageUnlocks,
+      animalRankState,
+      animalRankStatus: animalRankReconcile,
+      acknowledgeAnimalRankUpgrade,
+      summary,
+      lastRecordedSession,
+      isFocusMode,
+      setIsFocusMode,
+      recordSession,
+      recordLessonCompletion,
+      recordAdaptiveDrill,
+      recordStageResult,
+      recordKeyAttempt,
+      flushPendingKeyStatsSync,
+      getKeyboardStatsSnapshot,
+      resetKeyboardStats,
+      resetTimingStats,
+      updateSettings,
+      refreshFromStorage,
+      refreshFromStorageAsync,
+    }),
+    [
+      sessions,
+      settings,
+      keyStats,
+      keyboardStats,
+      timingStats,
+      gamification,
+      lessonsProgress,
+      adaptiveProgress,
+      stageProgress,
+      stageAttempts,
+      stageUnlocks,
+      animalRankState,
+      animalRankReconcile,
+      acknowledgeAnimalRankUpgrade,
+      summary,
+      lastRecordedSession,
+      isFocusMode,
+      recordSession,
+      recordLessonCompletion,
+      recordAdaptiveDrill,
+      recordStageResult,
+      recordKeyAttempt,
+      flushPendingKeyStatsSync,
+      getKeyboardStatsSnapshot,
+      resetKeyboardStats,
+      resetTimingStats,
+      updateSettings,
+      refreshFromStorage,
+      refreshFromStorageAsync,
+    ]
   );
+
+  return <AppContext.Provider value={contextValue}>{children}</AppContext.Provider>;
 }
 
 export function useApp() {

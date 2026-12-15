@@ -1,27 +1,60 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { BookOpen, Sparkles, ArrowRight, Filter, Star, Award } from 'lucide-react';
+import { BookOpen, Sparkles, ArrowRight, Filter, Award, Search, Lock, Code2, Target } from 'lucide-react';
 import {
   LESSON_CATEGORIES,
   ALL_LESSONS,
   DIFFICULTY_LEVELS,
   isLessonUnlocked,
 } from '../data/lessons';
+import { ALL_STAGES, isStageUnlocked } from '../data/curriculum';
 import { useApp } from '../context/AppContext';
+import { useGamificationContext } from '../context/GamificationContext';
 import { useCurriculumProgress } from '../hooks/useCurriculumProgress';
+import { useAdaptiveLearning } from '../hooks/useAdaptiveLearning';
+import { computeRecommendedStage } from '../utils/lessonPresentation';
 import { CategoryCard } from '../components/lessons/CategoryCard';
 import { LessonCard } from '../components/lessons/LessonCard';
 import { CurriculumSection } from '../components/curriculum/CurriculumSection';
+import { AcademyHero } from '../components/curriculum/AcademyHero';
 
 export function LessonsPage() {
   const navigate = useNavigate();
-  const { lessonsProgress, summary } = useApp();
+  const { lessonsProgress, summary, animalRankStatus } = useApp();
+  const { levelInfo } = useGamificationContext();
   const curriculum = useCurriculumProgress();
+  const adaptive = useAdaptiveLearning();
+
+  const recommendation = useMemo(
+    () =>
+      computeRecommendedStage({
+        stages: ALL_STAGES,
+        stageProgress: curriculum.stageProgress,
+        isUnlockedFn: (s) =>
+          isStageUnlocked(s, curriculum.stageProgress, curriculum.stageUnlocks),
+      }),
+    [curriculum.stageProgress, curriculum.stageUnlocks]
+  );
 
   const [viewMode, setViewMode] = useState('academy'); // 'academy' | 'classic'
   const [selectedCategoryId, setSelectedCategoryId] = useState('home-row');
   const [difficultyFilter, setDifficultyFilter] = useState('ALL');
+  const [jumpQuery, setJumpQuery] = useState('');
+
+  const matchingStages = useMemo(() => {
+    const q = jumpQuery.trim().toLowerCase();
+    if (!q) return [];
+    const numMatch = q.match(/^(?:stage\s*#?|s)?(\d{1,3})$/i);
+    if (numMatch) {
+      const targetNum = Number(numMatch[1]);
+      return ALL_STAGES.filter(
+        (s) => s.stageNumber === targetNum || String(s.stageNumber).startsWith(String(targetNum))
+      ).slice(0, 8);
+    }
+    return ALL_STAGES.filter((s) =>
+      `${s.stageNumber} ${s.title} ${s.sectionTitle}`.toLowerCase().includes(q)
+    ).slice(0, 8);
+  }, [jumpQuery]);
 
   const completedTotal = useMemo(
     () => ALL_LESSONS.filter((l) => lessonsProgress[l.id]?.completed).length,
@@ -46,10 +79,14 @@ export function LessonsPage() {
     LESSON_CATEGORIES.find((c) => c.id === selectedCategoryId) || LESSON_CATEGORIES[0];
 
   const filteredLessons = useMemo(() => {
-    return activeCategory.lessons.filter(
-      (lesson) => difficultyFilter === 'ALL' || lesson.difficulty === difficultyFilter
-    );
-  }, [activeCategory, difficultyFilter]);
+    const q = jumpQuery.trim().toLowerCase();
+    const baseList = q ? ALL_LESSONS : activeCategory.lessons;
+    return baseList.filter((lesson) => {
+      if (difficultyFilter !== 'ALL' && lesson.difficulty !== difficultyFilter) return false;
+      if (!q) return true;
+      return `${lesson.title} ${lesson.categoryId} level ${lesson.level}`.toLowerCase().includes(q);
+    });
+  }, [activeCategory, difficultyFilter, jumpQuery]);
 
   return (
     <div className="space-y-6">
@@ -104,110 +141,105 @@ export function LessonsPage() {
         </div>
       </div>
 
+      {/* Stage / Lesson Quick Search & Jump */}
+      <div className="space-y-2">
+        <div className="relative max-w-md">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-55" aria-hidden="true" />
+          <input
+            type="search"
+            value={jumpQuery}
+            onChange={(e) => setJumpQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && viewMode === 'academy' && matchingStages.length > 0) {
+                const firstUnlocked = matchingStages.find((s) =>
+                  isStageUnlocked(s, curriculum.stageProgress, curriculum.stageUnlocks)
+                );
+                if (firstUnlocked) navigate(`/academy/${firstUnlocked.id}`);
+              }
+            }}
+            placeholder={
+              viewMode === 'academy'
+                ? 'Jump to stage # or name (e.g. “25” or “Top Row”)...'
+                : 'Filter lessons by title, row, or level...'
+            }
+            aria-label="Search stages or lessons"
+            className="w-full min-h-10 rounded-xl border pl-9 pr-3 py-1.5 text-xs font-semibold"
+            style={{
+              backgroundColor: 'var(--kp-bg-elevated)',
+              borderColor: 'var(--kp-border)',
+              color: 'var(--kp-text)',
+            }}
+          />
+        </div>
+
+        {viewMode === 'academy' && jumpQuery.trim() && (
+          <div
+            className="rounded-2xl border p-3 space-y-2"
+            style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
+          >
+            <div className="text-[11px] font-bold uppercase" style={{ color: 'var(--kp-text-soft)' }}>
+              Stage Search Results ({matchingStages.length})
+            </div>
+            {matchingStages.length === 0 ? (
+              <p className="text-xs" style={{ color: 'var(--kp-text-muted)' }}>
+                No stages matched “{jumpQuery}”.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                {matchingStages.map((st) => {
+                  const unlocked = isStageUnlocked(
+                    st,
+                    curriculum.stageProgress,
+                    curriculum.stageUnlocks
+                  );
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      disabled={!unlocked}
+                      onClick={() => navigate(`/academy/${st.id}`)}
+                      className={`min-h-11 rounded-xl border px-3 py-2 text-left flex items-center justify-between gap-2 text-xs font-bold ${
+                        unlocked ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'
+                      }`}
+                      style={{
+                        backgroundColor: 'var(--kp-bg-subtle)',
+                        borderColor: unlocked ? 'var(--kp-border-strong)' : 'var(--kp-border)',
+                      }}
+                    >
+                      <span className="truncate">
+                        #{st.stageNumber}: {st.title}
+                      </span>
+                      {unlocked ? (
+                        <ArrowRight className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--kp-accent)' }} aria-hidden="true" />
+                      ) : (
+                        <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
       {viewMode === 'academy' ? (
         <div className="space-y-6">
-          {/* Academy Overview + Continue Stage */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <motion.section
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.25 }}
-              className="lg:col-span-2 rounded-2xl border p-6 space-y-4"
-              style={{
-                background: 'var(--kp-hero-gradient)',
-                borderColor: 'var(--kp-border)',
-                boxShadow: 'var(--kp-shadow)',
-              }}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span
-                  className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full border"
-                  style={{
-                    backgroundColor: 'var(--kp-bg-elevated)',
-                    borderColor: 'var(--kp-border)',
-                    color: 'var(--kp-accent)',
-                  }}
-                >
-                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                  KeyPilot Academy Progress
-                </span>
-                <span className="text-xs font-extrabold">
-                  {curriculum.stats.completedStages} / {curriculum.stats.totalStages} stages (
-                  {curriculum.stats.completionPct}%)
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
-                <div className="rounded-xl p-3 border" style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}>
-                  <div className="text-[11px] font-semibold" style={{ color: 'var(--kp-text-soft)' }}>Stars Earned</div>
-                  <div className="text-lg font-extrabold flex items-center gap-1 mt-0.5">
-                    <Star className="w-4 h-4 text-amber-400 fill-amber-400" aria-hidden="true" />
-                    {curriculum.stats.totalStars}
-                  </div>
-                </div>
-                <div className="rounded-xl p-3 border" style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}>
-                  <div className="text-[11px] font-semibold" style={{ color: 'var(--kp-text-soft)' }}>Best WPM</div>
-                  <div className="text-lg font-extrabold mt-0.5">
-                    {curriculum.stats.bestWpm > 0 ? `${curriculum.stats.bestWpm}` : '—'}
-                  </div>
-                </div>
-                <div className="rounded-xl p-3 border" style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}>
-                  <div className="text-[11px] font-semibold" style={{ color: 'var(--kp-text-soft)' }}>Avg Best Acc</div>
-                  <div className="text-lg font-extrabold mt-0.5">
-                    {curriculum.stats.avgBestAccuracy > 0 ? `${curriculum.stats.avgBestAccuracy}%` : '—'}
-                  </div>
-                </div>
-                <div className="rounded-xl p-3 border" style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}>
-                  <div className="text-[11px] font-semibold" style={{ color: 'var(--kp-text-soft)' }}>Streak</div>
-                  <div className="text-lg font-extrabold mt-0.5">{summary.streakDays}d</div>
-                </div>
-              </div>
-
-              <progress
-                className="kp-progress"
-                value={curriculum.stats.completionPct}
-                max={100}
-                aria-label="Overall academy completion"
-              />
-            </motion.section>
-
-            {/* Current Stage Card */}
-            <section
-              aria-label="Current stage"
-              className="rounded-2xl border p-6 flex flex-col justify-between gap-4"
-              style={{
-                backgroundColor: 'var(--kp-bg-elevated)',
-                borderColor: 'var(--kp-border)',
-                boxShadow: 'var(--kp-shadow)',
-              }}
-            >
-              <div className="space-y-2">
-                <div className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--kp-accent)' }}>
-                  Current Stage • #{curriculum.currentStage.stageNumber}
-                </div>
-                <h2 className="text-lg font-extrabold">{curriculum.currentStage.title}</h2>
-                <p className="text-xs leading-relaxed" style={{ color: 'var(--kp-text-muted)' }}>
-                  {curriculum.currentStage.objective}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate(`/academy/${curriculum.currentStage.id}`)}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold cursor-pointer transition-transform hover:scale-[1.01]"
-                style={{
-                  backgroundColor: 'var(--kp-accent)',
-                  color: 'var(--kp-accent-contrast)',
-                }}
-              >
-                Play Stage {curriculum.currentStage.stageNumber}
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </section>
-          </div>
+          <AcademyHero
+            stats={curriculum.stats}
+            streakDays={summary.streakDays}
+            levelInfo={levelInfo}
+            animalStatus={animalRankStatus?.current}
+            recommendation={recommendation}
+            stageProgress={curriculum.stageProgress}
+            onStartStage={(stageId) => navigate(`/academy/${stageId}`)}
+          />
 
           <CurriculumSection
             stageProgress={curriculum.stageProgress}
             stageUnlocks={curriculum.stageUnlocks}
+            recommendedStageId={recommendation.stage?.id || null}
+            currentSectionId={recommendation.stage?.sectionId || null}
             onOpenStage={(stageId) => navigate(`/academy/${stageId}`)}
           />
         </div>
@@ -363,6 +395,128 @@ export function LessonsPage() {
           </section>
         </div>
       )}
+
+      {/* Special Practice Section (Optional tracks outside the main Academy path) */}
+      <section
+        aria-label="Special practice tracks"
+        className="rounded-2xl border p-4 sm:p-5 space-y-3"
+        style={{
+          backgroundColor: 'var(--kp-bg-elevated)',
+          borderColor: 'var(--kp-border-strong)',
+        }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-extrabold">Special Practice</h2>
+            <p className="text-xs" style={{ color: 'var(--kp-text-muted)' }}>
+              Optional focused tracks — not required to progress through the main Academy.
+            </p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div
+            className="rounded-xl border p-4 flex flex-col justify-between gap-3"
+            style={{
+              backgroundColor: 'var(--kp-bg-subtle)',
+              borderColor: 'var(--kp-border-strong)',
+            }}
+          >
+            <div className="flex items-start gap-3">
+              <span
+                className="p-2 rounded-xl border shrink-0"
+                style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
+              >
+                <Code2 className="w-4 h-4" style={{ color: 'var(--kp-accent)' }} aria-hidden="true" />
+              </span>
+              <div className="space-y-1 min-w-0">
+                <div className="text-sm font-extrabold">Programmer Mode</div>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--kp-text-muted)' }}>
+                  Code syntax, brackets, operators, and indentation drills across real snippets.
+                </p>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {['C++', 'JavaScript', 'Python', 'Symbols'].map((lang) => (
+                    <span
+                      key={lang}
+                      className="text-[10px] font-bold px-2 py-0.5 rounded-full border"
+                      style={{
+                        backgroundColor: 'var(--kp-bg-elevated)',
+                        borderColor: 'var(--kp-border)',
+                        color: 'var(--kp-text-muted)',
+                      }}
+                    >
+                      {lang}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/programmer')}
+              className="min-h-10 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold cursor-pointer"
+              style={{
+                backgroundColor: 'var(--kp-accent)',
+                color: 'var(--kp-accent-contrast)',
+              }}
+            >
+              <span>Start Practice</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div
+            className="rounded-xl border p-4 flex flex-col justify-between gap-3"
+            style={{
+              backgroundColor: 'var(--kp-bg-subtle)',
+              borderColor: 'var(--kp-border-strong)',
+            }}
+          >
+            <div className="flex items-start gap-3">
+              <span
+                className="p-2 rounded-xl border shrink-0"
+                style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
+              >
+                <Target className="w-4 h-4" style={{ color: 'var(--kp-accent-pink)' }} aria-hidden="true" />
+              </span>
+              <div className="space-y-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-sm font-extrabold">Adaptive Weak-Key Practice</span>
+                  <span
+                    className="text-[10px] font-bold px-2 py-0.5 rounded-full border"
+                    style={{
+                      backgroundColor: 'var(--kp-bg-elevated)',
+                      borderColor: 'var(--kp-border)',
+                      color: adaptive.weakKeys.length > 0 ? 'var(--kp-accent-pink)' : 'var(--kp-text-soft)',
+                    }}
+                  >
+                    {adaptive.weakKeys.length > 0
+                      ? `${adaptive.weakKeys.length} keys need practice`
+                      : 'Analyzing'}
+                  </span>
+                </div>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--kp-text-muted)' }}>
+                  {adaptive.weakKeys.length > 0
+                    ? `Recommended drill targets: ${adaptive.weakKeys.slice(0, 4).map((k) => k.key.toUpperCase()).join(', ')}`
+                    : adaptive.recommendations[0]?.text || 'Practice more stages to detect weak keys automatically.'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/weak-keys')}
+              className="min-h-10 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-extrabold cursor-pointer"
+              style={{
+                backgroundColor: 'var(--kp-bg-elevated)',
+                borderColor: 'var(--kp-border-strong)',
+                color: 'var(--kp-text)',
+              }}
+            >
+              <span>Start Drill</span>
+              <ArrowRight className="w-3.5 h-3.5" style={{ color: 'var(--kp-accent-pink)' }} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

@@ -13,6 +13,8 @@ import { StageDetailPage } from './pages/StageDetailPage';
 import { KeyboardPage } from './pages/KeyboardPage';
 import { SettingsPage } from './pages/SettingsPage';
 
+import { loadResultPage } from './utils/prefetchResult';
+
 const WeakKeysPage = lazy(() =>
   import('./pages/WeakKeysPage').then((m) => ({ default: m.WeakKeysPage }))
 );
@@ -34,11 +36,15 @@ const GamesPage = lazy(() =>
 const PassagesPage = lazy(() =>
   import('./pages/PassagesPage').then((m) => ({ default: m.PassagesPage }))
 );
+const ProgrammerPage = lazy(() =>
+  import('./pages/ProgrammerPage').then((m) => ({ default: m.ProgrammerPage }))
+);
+const ResultPage = lazy(loadResultPage);
 
 function RouteFallback() {
   return (
     <div
-      className="rounded-2xl border p-8 text-center text-sm font-semibold"
+      className="kp-skeleton rounded-2xl border p-8 text-center text-sm font-semibold"
       style={{
         backgroundColor: 'var(--kp-bg-elevated)',
         borderColor: 'var(--kp-border)',
@@ -62,9 +68,14 @@ export default function App() {
                   <Route path="/" element={<Dashboard />} />
                   <Route path="/quick-test" element={<QuickTest />} />
                   <Route path="/lessons" element={<LessonsPage />} />
+                  <Route path="/lessons/:lessonId/result" element={<ResultPage routeContext="lesson" />} />
                   <Route path="/lessons/:lessonId" element={<LessonDetailPage />} />
                   <Route path="/passages" element={<PassagesPage />} />
+                  <Route path="/programmer" element={<ProgrammerPage />} />
+                  <Route path="/academy/:stageId/result" element={<ResultPage routeContext="stage" />} />
                   <Route path="/academy/:stageId" element={<StageDetailPage />} />
+                  <Route path="/quick-test/result" element={<ResultPage routeContext="quick-test" />} />
+                  <Route path="/play/result" element={<ResultPage routeContext="play" />} />
                   <Route path="/keyboard" element={<KeyboardPage />} />
                   <Route path="/weak-keys" element={<WeakKeysPage />} />
                   <Route path="/analytics" element={<AnalyticsPage />} />

@@ -68,6 +68,42 @@ export function computeAnalyticsSummary({
   };
 }
 
+export function computeCodeMetricsSummary(sessions = []) {
+  const codeSessions = sessions.filter((s) => s?.isCode || s?.codeMetrics || s?.type === 'programmer');
+  const withSym = codeSessions.filter(
+    (s) => s.codeMetrics && typeof s.codeMetrics.symbolAccuracy === 'number'
+  );
+  const withBrackets = codeSessions.filter(
+    (s) => s.codeMetrics && typeof s.codeMetrics.bracketPairAccuracy === 'number'
+  );
+
+  const avgSymbolAccuracy = withSym.length
+    ? Math.round(
+        (withSym.reduce((sum, s) => sum + s.codeMetrics.symbolAccuracy, 0) / withSym.length) * 10
+      ) / 10
+    : null;
+
+  const avgBracketPairAccuracy = withBrackets.length
+    ? Math.round(
+        (withBrackets.reduce((sum, s) => sum + s.codeMetrics.bracketPairAccuracy, 0) /
+          withBrackets.length) *
+          10
+      ) / 10
+    : null;
+
+  const totalIndentErrors = codeSessions.reduce(
+    (sum, s) => sum + (s.codeMetrics?.indentErrors || 0),
+    0
+  );
+
+  return {
+    codeSessionsCount: codeSessions.length,
+    avgSymbolAccuracy,
+    avgBracketPairAccuracy,
+    totalIndentErrors,
+  };
+}
+
 export function buildTrendSeries(sessions = []) {
   const ordered = [...sessions]
     .filter((s) => s?.timestamp && !Number.isNaN(new Date(s.timestamp).getTime()))

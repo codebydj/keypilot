@@ -1,95 +1,290 @@
-import { useState, useCallback, useRef } from 'react';
-import { RotateCcw, ArrowRight, ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react';
-import { generateAdaptiveDrill } from '../../utils/adaptiveEngine';
+import { useState, useCallback, useRef, useEffect, startTransition } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { generateAdaptiveDrill, generateBigramDrill, formatBigramDisplay } from '../../utils/adaptiveEngine';
 import { getAdaptiveDifficultyLevel } from '../../data/adaptive/difficultyRules';
 import { normalizeKeyForStats } from '../../utils/keyboardMetrics';
+import { buildResultPayload, predictNewBadgesInMemory } from '../../utils/resultBuilder';
+import { computeModePersonalBest } from '../../utils/features6E4';
+import { saveLastResult } from '../../utils/storage';
+import {
+  scheduleDeferredTask,
+  flushAllDeferredPersistenceSync,
+} from '../../utils/deferredPersistence';
 import { formatDuration } from '../../utils/typingMetrics';
 import { useTypingEngine } from '../../hooks/useTypingEngine';
 import { useApp } from '../../context/AppContext';
+import { useGamificationContext } from '../../context/GamificationContext';
+import { soundManager } from '../../utils/soundManager';
+import { PracticeLayout } from '../layout/PracticeLayout';
 import { TypingArea } from '../typing/TypingArea';
-import { FingerGuide } from '../keyboard/FingerGuide';
 import { VirtualKeyboard } from '../keyboard/VirtualKeyboard';
+import { HanaPanelCompact } from '../companion/HanaPanel';
 
 export function AdaptivePractice({
-  targetKeys,
+  targetKeys = [],
+  targetBigrams = null,
   drillTitle,
   initialAccuracy = 75,
+  difficultyLevelOverride = null,
   onBack,
-  onPickAnotherKey,
 }) {
-  const { settings, recordKeyAttempt, recordAdaptiveDrill, recordSession } = useApp();
+  const navigate = useNavigate();
+  const {
+    settings,
+    sessions,
+    lessonsProgress,
+    stageProgress,
+    stageAttempts,
+    keyboardStats,
+    summary,
+    setIsFocusMode,
+    recordKeyAttempt,
+    recordAdaptiveDrill,
+    recordSession,
+  } = useApp();
+  const {
+    soundSettings,
+    profile,
+    streaks,
+    achievementsState,
+    recordMistake,
+    recordActivityOutcome,
+  } = useGamificationContext();
 
-  const initialDiff = getAdaptiveDifficultyLevel(initialAccuracy).level;
-  const [difficultyLevel, setDifficultyLevel] = useState(initialDiff);
-  const [drill, setDrill] = useState(() =>
-    generateAdaptiveDrill({ targetKeys, difficultyLevel: initialDiff, drillTitle })
+  const initialDiff =
+    difficultyLevelOverride || getAdaptiveDifficultyLevel(initialAccuracy).level;
+  const [difficultyLevel] = useState(initialDiff);
+  const [drill] = useState(() =>
+    targetBigrams && targetBigrams.length > 0
+      ? generateBigramDrill({ targetBigrams, difficultyLevel: initialDiff, drillTitle })
+      : generateAdaptiveDrill({ targetKeys, difficultyLevel: initialDiff, drillTitle })
   );
-  const [lastAttempt, setLastAttempt] = useState(null);
-  const [result, setResult] = useState(null);
 
   const sessionKeyAttemptsRef = useRef({});
+  const sessionMistakesRef = useRef([]);
+  const submittedRunRef = useRef(false);
+  const navigatingToResultRef = useRef(false);
+
+  useEffect(() => {
+    setIsFocusMode(true);
+    submittedRunRef.current = false;
+    navigatingToResultRef.current = false;
+    sessionMistakesRef.current = [];
+    sessionKeyAttemptsRef.current = {};
+    return () => {
+      setIsFocusMode(false);
+      if (!navigatingToResultRef.current) {
+        flushAllDeferredPersistenceSync();
+      }
+    };
+  }, [drill.text, setIsFocusMode]);
 
   const handleKeyAttempt = useCallback(
-    ({ expectedChar, isCorrect }) => {
+    ({ expectedChar, typedChar, isCorrect, position, word }) => {
       recordKeyAttempt(expectedChar, isCorrect);
-      setLastAttempt({ expectedChar, isCorrect, ts: Date.now() });
+      soundManager.playKey(isCorrect, soundSettings);
 
       const norm = normalizeKeyForStats(expectedChar);
       if (norm) {
-        const prev = sessionKeyAttemptsRef.current[norm] || { total: 0, correct: 0, incorrect: 0 };
+        const prev = sessionKeyAttemptsRef.current[norm] || {
+          total: 0,
+          correct: 0,
+          incorrect: 0,
+        };
         sessionKeyAttemptsRef.current[norm] = {
           total: prev.total + 1,
           correct: prev.correct + (isCorrect ? 1 : 0),
           incorrect: prev.incorrect + (isCorrect ? 0 : 1),
         };
       }
+
+      if (!isCorrect) {
+        const mistake = {
+          expected: expectedChar,
+          typed: typedChar,
+          position,
+          word,
+          sourceId: 'adaptive_drill',
+          timestamp: new Date().toISOString(),
+        };
+        if (sessionMistakesRef.current.length < 30) {
+          sessionMistakesRef.current.push(mistake);
+        }
+        recordMistake(mistake);
+      }
     },
-    [recordKeyAttempt]
+    [recordKeyAttempt, soundSettings, recordMistake]
   );
 
   const handleComplete = useCallback(
     (metrics) => {
+      if (submittedRunRef.current) return;
+      submittedRunRef.current = true;
+
       const attemptsSnapshot = { ...sessionKeyAttemptsRef.current };
-      recordAdaptiveDrill({
-        targetKeys,
-        sessionKeyAttempts: attemptsSnapshot,
+      const sessionId = `adapt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const nextDiffInfo = getAdaptiveDifficultyLevel(metrics.accuracy);
+
+      const sessionObj = {
+        id: sessionId,
+        type: 'adaptive',
+        timestamp: new Date().toISOString(),
+        passageTitle: drill.title,
+        mode: 'Adaptive',
         wpm: metrics.wpm,
+        cpm: metrics.cpm,
         accuracy: metrics.accuracy,
+        errorPercentage: metrics.errorPercentage,
+        correctChars: metrics.correctChars,
+        correctKeystrokes: metrics.correctKeystrokes,
+        incorrectKeystrokes: metrics.incorrectKeystrokes,
+        totalKeystrokes: metrics.totalKeystrokes,
+        durationSeconds: Math.max(1, Math.round(metrics.elapsedSeconds)),
+      };
+
+      const modeBest = computeModePersonalBest({
+        sessions,
+        context: 'play',
+        subType: 'adaptive',
+      });
+      const isPersonalBest = modeBest.bestWpm > 0 && metrics.wpm > modeBest.bestWpm;
+      const newBadges =
+        metrics.totalKeystrokes > 0
+          ? predictNewBadgesInMemory({
+              sessions,
+              newSession: sessionObj,
+              lessonsProgress,
+              stageProgress,
+              stageAttempts,
+              keyboardStats,
+              longestStreak: streaks.longestStreak,
+              flags: profile.flags || {},
+              unlockedAchievements: achievementsState?.unlocked || {},
+            })
+          : [];
+
+      const nextButtonLabel =
+        nextDiffInfo.level > difficultyLevel
+          ? `Level Up: ${nextDiffInfo.label}`
+          : nextDiffInfo.level < difficultyLevel
+          ? `Step Back: ${nextDiffInfo.label}`
+          : 'Next Adaptive Drill';
+
+      const payload = buildResultPayload({
+        context: 'play',
+        subType: 'adaptive',
+        sessionId,
+        sourceId: targetKeys.join('_') || 'adaptive',
+        badgeLabel: `Level ${difficultyLevel}: ${drill.difficultyInfo.label}`,
+        title: drill.title,
+        subtitle:
+          targetBigrams && targetBigrams.length
+            ? `Bigrams: ${targetBigrams.map(formatBigramDisplay).join('  ')}`
+            : `Target keys: ${targetKeys.map((k) => k.toUpperCase()).join(' ')}`,
+        metrics,
+        explicitPassed: true,
+        previousWpm: modeBest.bestWpm || null,
+        previousAccuracy: modeBest.bestAccuracy || null,
+        deltaLabel: modeBest.bestWpm ? `vs ${modeBest.modeLabel} ${modeBest.bestWpm}` : '',
+        isPersonalBest,
+        xpType: metrics.totalKeystrokes > 0 ? 'adaptive' : null,
+        xpId: sessionId,
+        xpProfile: profile,
+        newBadges,
+        timingSummary: metrics.timingSummary,
+        sessionKeyAttempts: attemptsSnapshot,
+        sessionMistakes: sessionMistakesRef.current,
+        primaryAction: {
+          label: nextButtonLabel,
+          to: '/weak-keys',
+          state: {
+            autoDrill: {
+              targetKeys,
+              targetBigrams,
+              title: drill.title,
+              initialAccuracy: metrics.accuracy,
+              difficultyLevel: nextDiffInfo.level,
+              nonce: Date.now(),
+            },
+          },
+          disabled: false,
+        },
+        retryAction: {
+          label: 'Retry Drill',
+          to: '/weak-keys',
+          state: {
+            autoDrill: {
+              targetKeys,
+              targetBigrams,
+              title: drill.title,
+              initialAccuracy,
+              difficultyLevel,
+              nonce: Date.now(),
+            },
+          },
+          replace: true,
+        },
+        backAction: {
+          label: 'Back to Weak Keys',
+          to: '/weak-keys',
+        },
       });
 
-      const improvedKeys = [];
-      const needsMoreKeys = [];
+      saveLastResult(payload);
 
-      for (const k of targetKeys) {
-        const stat = attemptsSnapshot[k];
-        if (!stat || stat.total === 0) continue;
-        const acc = Math.round((stat.correct / stat.total) * 1000) / 10;
-        if (acc >= 90) improvedKeys.push({ key: k, accuracy: acc });
-        else needsMoreKeys.push({ key: k, accuracy: acc });
-      }
+      scheduleDeferredTask(sessionId, (isSyncFlush) => {
+        const persistWork = () => {
+          recordAdaptiveDrill({
+            targetKeys,
+            sessionKeyAttempts: attemptsSnapshot,
+            wpm: metrics.wpm,
+            accuracy: metrics.accuracy,
+          });
+          if (metrics.totalKeystrokes > 0) {
+            recordSession(sessionObj);
+            recordActivityOutcome({
+              type: 'adaptive',
+              id: sessionId,
+              sessionId,
+              passed: true,
+            });
+          }
+        };
+        if (isSyncFlush) {
+          persistWork();
+        } else {
+          startTransition(persistWork);
+        }
+      });
 
-      setResult({ ...metrics, improvedKeys, needsMoreKeys });
-
-      if (metrics.totalKeystrokes > 0) {
-        recordSession({
-          id: `adapt_${Date.now()}`,
-          type: 'adaptive',
-          timestamp: new Date().toISOString(),
-          passageTitle: drill.title,
-          mode: 'Adaptive',
-          wpm: metrics.wpm,
-          cpm: metrics.cpm,
-          accuracy: metrics.accuracy,
-          errorPercentage: metrics.errorPercentage,
-          correctChars: metrics.correctChars,
-          correctKeystrokes: metrics.correctKeystrokes,
-          incorrectKeystrokes: metrics.incorrectKeystrokes,
-          totalKeystrokes: metrics.totalKeystrokes,
-          durationSeconds: Math.max(1, Math.round(metrics.elapsedSeconds)),
-        });
-      }
+      navigatingToResultRef.current = true;
+      setIsFocusMode(false);
+      navigate('/play/result', { state: payload });
     },
-    [targetKeys, drill.title, recordAdaptiveDrill, recordSession]
+    [
+      targetKeys,
+      targetBigrams,
+      drill.title,
+      drill.difficultyInfo.label,
+      difficultyLevel,
+      initialAccuracy,
+      summary.avgWpm,
+      summary.bestWpm,
+      summary.avgAccuracy,
+      sessions,
+      lessonsProgress,
+      stageProgress,
+      stageAttempts,
+      keyboardStats,
+      streaks.longestStreak,
+      profile,
+      achievementsState,
+      recordAdaptiveDrill,
+      recordSession,
+      recordActivityOutcome,
+      setIsFocusMode,
+      navigate,
+    ]
   );
 
   const engine = useTypingEngine({
@@ -97,250 +292,111 @@ export function AdaptivePractice({
     modeSeconds: 0,
     onComplete: handleComplete,
     onKeyAttempt: handleKeyAttempt,
+    stopOnError: Boolean(settings.stopOnError),
   });
 
-  const handleRetry = () => {
+  const handleRestart = () => {
+    flushAllDeferredPersistenceSync();
+    submittedRunRef.current = false;
     sessionKeyAttemptsRef.current = {};
-    setResult(null);
-    setLastAttempt(null);
+    sessionMistakesRef.current = [];
     engine.reset();
   };
 
-  const handleNextDrill = () => {
-    const nextAcc = result ? result.accuracy : initialAccuracy;
-    const nextLevel = getAdaptiveDifficultyLevel(nextAcc).level;
-    sessionKeyAttemptsRef.current = {};
-    setResult(null);
-    setLastAttempt(null);
-    setDifficultyLevel(nextLevel);
-    setDrill(generateAdaptiveDrill({ targetKeys, difficultyLevel: nextLevel, drillTitle }));
-  };
-
+  const progressPct = drill.text.length
+    ? Math.round((engine.typedText.length / drill.text.length) * 100)
+    : 0;
   const nextChar =
     engine.status !== 'completed' ? drill.text[engine.typedText.length] || null : null;
 
-  return (
-    <div className="space-y-5 max-w-4xl mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer"
-          style={{
-            backgroundColor: 'var(--kp-bg-elevated)',
-            borderColor: 'var(--kp-border)',
-            color: 'var(--kp-text-muted)',
-          }}
-        >
-          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-          Back to Weak Keys
-        </button>
-
-        <div className="flex items-center gap-2 text-xs font-bold">
-          <span
-            className="px-2.5 py-1 rounded-full border"
-            style={{
-              backgroundColor: 'var(--kp-bg-subtle)',
-              borderColor: 'var(--kp-border)',
-              color: 'var(--kp-accent)',
-            }}
+  const statsRow = (
+    <div className="space-y-1.5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {[
+          {
+            label: targetBigrams?.length ? 'Bigrams' : 'Targets',
+            value: targetBigrams?.length
+              ? targetBigrams.slice(0, 3).map(formatBigramDisplay).join(' ')
+              : targetKeys.map((k) => k.toUpperCase()).join(' '),
+          },
+          { label: 'Live WPM', value: engine.liveMetrics.wpm },
+          { label: 'Accuracy', value: `${engine.liveMetrics.accuracy}%` },
+          { label: 'Remaining', value: Math.max(0, drill.text.length - engine.typedText.length) },
+        ].map((m) => (
+          <div
+            key={m.label}
+            className="rounded-xl border px-3 py-1.5 flex items-center justify-between gap-2"
+            style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
           >
-            Level {difficultyLevel}: {drill.difficultyInfo.label}
-          </span>
-          <button
-            type="button"
-            onClick={handleRetry}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border cursor-pointer"
-            style={{
-              backgroundColor: 'var(--kp-bg-elevated)',
-              borderColor: 'var(--kp-border)',
-              color: 'var(--kp-text)',
-            }}
-          >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            Restart
-          </button>
-        </div>
-      </div>
-
-      {/* Target Keys & Live Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div
-          className="rounded-xl border px-4 py-3"
-          style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
-        >
-          <div className="text-[11px] font-semibold uppercase" style={{ color: 'var(--kp-text-soft)' }}>
-            Target Keys
-          </div>
-          <div className="text-sm font-extrabold font-mono-typing mt-1 truncate" style={{ color: 'var(--kp-accent)' }}>
-            {targetKeys.map((k) => k.toUpperCase()).join(' ')}
-          </div>
-        </div>
-        <div
-          className="rounded-xl border px-4 py-3"
-          style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
-        >
-          <div className="text-[11px] font-semibold uppercase" style={{ color: 'var(--kp-text-soft)' }}>
-            Live WPM
-          </div>
-          <div className="text-xl font-extrabold font-mono-typing mt-0.5">{engine.liveMetrics.wpm}</div>
-        </div>
-        <div
-          className="rounded-xl border px-4 py-3"
-          style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
-        >
-          <div className="text-[11px] font-semibold uppercase" style={{ color: 'var(--kp-text-soft)' }}>
-            Accuracy
-          </div>
-          <div className="text-xl font-extrabold font-mono-typing mt-0.5">{engine.liveMetrics.accuracy}%</div>
-        </div>
-        <div
-          className="rounded-xl border px-4 py-3"
-          style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
-        >
-          <div className="text-[11px] font-semibold uppercase" style={{ color: 'var(--kp-text-soft)' }}>
-            Time
-          </div>
-          <div className="text-xl font-extrabold font-mono-typing mt-0.5">
-            {formatDuration(engine.elapsedSeconds)}
-          </div>
-        </div>
-      </div>
-
-      {engine.status === 'completed' && result ? (
-        <div
-          className="rounded-2xl border p-6 space-y-5"
-          style={{
-            backgroundColor: 'var(--kp-bg-elevated)',
-            borderColor: 'var(--kp-border)',
-            boxShadow: 'var(--kp-shadow)',
-          }}
-        >
-          <div>
-            <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--kp-accent)' }}>
-              Adaptive Drill Complete
+            <span className="text-[11px] font-bold uppercase shrink-0" style={{ color: 'var(--kp-text-soft)' }}>
+              {m.label}
             </span>
-            <h2 className="text-2xl font-extrabold mt-0.5">{drill.title}</h2>
+            <span className="text-sm sm:text-base font-extrabold font-mono-typing truncate">
+              {m.value}
+            </span>
           </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-            {[
-              { label: 'WPM', value: result.wpm },
-              { label: 'Accuracy', value: `${result.accuracy}%` },
-              { label: 'Correct', value: result.correctKeystrokes },
-              { label: 'Incorrect', value: result.incorrectKeystrokes },
-              { label: 'Time', value: formatDuration(result.elapsedSeconds) },
-            ].map((s) => (
-              <div
-                key={s.label}
-                className="rounded-xl border p-3"
-                style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
-              >
-                <div className="text-[11px] font-semibold" style={{ color: 'var(--kp-text-soft)' }}>
-                  {s.label}
-                </div>
-                <div className="text-xl font-extrabold mt-0.5">{s.value}</div>
-              </div>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="rounded-xl border p-4 space-y-2" style={{ borderColor: 'var(--kp-border)' }}>
-              <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-500">
-                <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                Keys Improved (90%+)
-              </div>
-              <div className="flex flex-wrap gap-1.5 text-xs">
-                {result.improvedKeys.length > 0 ? (
-                  result.improvedKeys.map((k) => (
-                    <span key={k.key} className="px-2 py-0.5 rounded-md bg-emerald-500/15 font-mono-typing font-bold">
-                      {k.key.toUpperCase()} ({k.accuracy}%)
-                    </span>
-                  ))
-                ) : (
-                  <span style={{ color: 'var(--kp-text-muted)' }}>Keep practicing to hit 90%+</span>
-                )}
-              </div>
-            </div>
-
-            <div className="rounded-xl border p-4 space-y-2" style={{ borderColor: 'var(--kp-border)' }}>
-              <div className="flex items-center gap-1.5 text-xs font-bold text-rose-500">
-                <AlertCircle className="w-4 h-4" aria-hidden="true" />
-                Still Requiring Practice
-              </div>
-              <div className="flex flex-wrap gap-1.5 text-xs">
-                {result.needsMoreKeys.length > 0 ? (
-                  result.needsMoreKeys.map((k) => (
-                    <span key={k.key} className="px-2 py-0.5 rounded-md bg-rose-500/15 font-mono-typing font-bold">
-                      {k.key.toUpperCase()} ({k.accuracy}%)
-                    </span>
-                  ))
-                ) : (
-                  <span style={{ color: 'var(--kp-text-muted)' }}>None — great precision!</span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={handleRetry}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer"
-              style={{
-                backgroundColor: 'var(--kp-bg-subtle)',
-                borderColor: 'var(--kp-border-strong)',
-                color: 'var(--kp-text)',
-              }}
-            >
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              Retry
-            </button>
-            <button
-              type="button"
-              onClick={handleNextDrill}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
-              style={{ backgroundColor: 'var(--kp-accent)', color: 'var(--kp-accent-contrast)' }}
-            >
-              Next Adaptive Drill
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
-            {onPickAnotherKey && (
-              <button
-                type="button"
-                onClick={onPickAnotherKey}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer"
-                style={{ borderColor: 'var(--kp-border)', color: 'var(--kp-text-muted)' }}
-              >
-                Practice Another Weak Key
-              </button>
-            )}
-          </div>
-        </div>
-      ) : (
-        <>
-          <TypingArea
-            passage={{
-              id: 'adaptive-drill',
-              category: 'Adaptive Drill',
-              title: drill.title,
-              text: drill.text,
-            }}
-            typedText={engine.typedText}
-            status={engine.status}
-            onKeyDown={engine.handleKeyDown}
-            onCharacterInput={engine.processCharacter}
-            onBackspaceInput={engine.processBackspace}
-            onResume={engine.resume}
-          />
-          <FingerGuide nextChar={nextChar} showHints={settings.showFingerHints} />
-          <VirtualKeyboard
-            nextChar={nextChar}
-            lastAttempt={lastAttempt}
-            showFingerColors={settings.showFingerHints}
-          />
-        </>
-      )}
+        ))}
+      </div>
+      <progress
+        className="kp-progress"
+        value={progressPct}
+        max={100}
+        aria-valuenow={progressPct}
+        aria-label="Adaptive drill progress"
+      />
     </div>
+  );
+
+  const bottomDock = (
+    <div className="space-y-1.5">
+      <VirtualKeyboard
+        nextChar={nextChar}
+        showFingerColors={settings.showFingerHints}
+        respectDisplaySetting
+        compact
+        showMergedFingerGuide
+      />
+      <div className="hidden lg:block">
+        <HanaPanelCompact
+          expression={engine.status === 'running' ? 'focused' : 'idle'}
+          message="Smooth deliberate strokes train weak transitions faster than rushing."
+        />
+      </div>
+    </div>
+  );
+
+  return (
+    <PracticeLayout
+      title={drill.title}
+      badgeLabel={`Level ${difficultyLevel}: ${drill.difficultyInfo.label}`}
+      timerText={formatDuration(engine.elapsedSeconds)}
+      progressPct={progressPct}
+      status={engine.status}
+      onExit={() => {
+        engine.reset();
+        onBack?.();
+      }}
+      onPause={engine.pause}
+      onResume={engine.resume}
+      onRestart={handleRestart}
+      statsRow={statsRow}
+      bottomDock={bottomDock}
+    >
+      <TypingArea
+        compact
+        passage={{
+          id: 'adaptive-drill',
+          category: 'Adaptive Weak-Key Drill',
+          title: drill.title,
+          text: drill.text,
+        }}
+        typedText={engine.typedText}
+        status={engine.status}
+        onKeyDown={engine.handleKeyDown}
+        onCharacterInput={engine.processCharacter}
+        onBackspaceInput={engine.processBackspace}
+        onResume={engine.resume}
+      />
+    </PracticeLayout>
   );
 }

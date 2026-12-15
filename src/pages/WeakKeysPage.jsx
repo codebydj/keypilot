@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Target, CheckCircle2, AlertTriangle, Activity, Play } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Target, CheckCircle2, AlertTriangle, Activity, Play, Gauge } from 'lucide-react';
 import { useAdaptiveLearning } from '../hooks/useAdaptiveLearning';
 import { useApp } from '../context/AppContext';
 import { VirtualKeyboard } from '../components/keyboard/VirtualKeyboard';
@@ -8,23 +8,59 @@ import { KeyboardLegend } from '../components/keyboard/KeyboardLegend';
 import { WeakKeyCard } from '../components/adaptive/WeakKeyCard';
 import { WeakKeyRecommendations } from '../components/adaptive/WeakKeyRecommendations';
 import { AdaptivePractice } from '../components/adaptive/AdaptivePractice';
-import { getKeysForFinger } from '../data/keyboard/keyboardExercises';
-import { FINGER_PRACTICE_OPTIONS } from '../data/keyboard/keyboardExercises';
+import { SpeedProfilePanel } from '../components/adaptive/SpeedProfilePanel';
+import { getKeysForFinger, FINGER_PRACTICE_OPTIONS } from '../data/keyboard/keyboardExercises';
 
 export function WeakKeysPage() {
   const navigate = useNavigate();
-  const { keyboardStats } = useApp();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { keyboardStats, timingStats } = useApp();
   const analysis = useAdaptiveLearning();
 
+  const [activeTab, setActiveTab] = useState('accuracy'); // 'accuracy' | 'speed'
   const [selectedKeyInfo, setSelectedKeyInfo] = useState(null);
   const [activeDrill, setActiveDrill] = useState(null);
+
+  const startSlowBigramDrill = (bigrams = null) => {
+    const list =
+      Array.isArray(bigrams) && bigrams.length > 0
+        ? bigrams
+        : analysis.slowBigrams.length > 0
+          ? analysis.slowBigrams.slice(0, 5).map((b) => b.bigram)
+          : analysis.slowestBigrams.slice(0, 5).map((b) => b.bigram);
+    const clean = list.length > 0 ? list : ['th', 'qu', 'st', 're'];
+    setActiveDrill({
+      targetKeys: Array.from(new Set(clean.flatMap((b) => b.split('')))),
+      targetBigrams: clean,
+      title: 'Slow Bigram Transition Drill',
+      initialAccuracy: 78,
+    });
+  };
+
+  useEffect(() => {
+    if (location.state?.autoDrill) {
+      setActiveDrill(location.state.autoDrill);
+      return;
+    }
+    if (searchParams.get('drill') === 'bigrams') {
+      startSlowBigramDrill();
+      setSearchParams({}, { replace: true });
+    }
+    if (searchParams.get('tab') === 'speed') {
+      setActiveTab('speed');
+      setSearchParams({}, { replace: true });
+    }
+  }, [location.state, searchParams, setSearchParams]);
 
   if (activeDrill) {
     return (
       <AdaptivePractice
         targetKeys={activeDrill.targetKeys}
+        targetBigrams={activeDrill.targetBigrams}
         drillTitle={activeDrill.title}
         initialAccuracy={activeDrill.initialAccuracy}
+        difficultyLevelOverride={activeDrill.difficultyLevel || null}
         onBack={() => setActiveDrill(null)}
         onPickAnotherKey={() => setActiveDrill(null)}
       />
@@ -54,6 +90,10 @@ export function WeakKeysPage() {
   const handleRecommendationAction = (rec) => {
     if (rec.actionType === 'quick-test') {
       navigate('/quick-test');
+      return;
+    }
+    if (rec.actionType === 'train-bigram') {
+      startSlowBigramDrill(rec.targetBigrams);
       return;
     }
     const keys = rec.targetKeys && rec.targetKeys.length > 0 ? rec.targetKeys : ['a', 's', 'd', 'f'];
@@ -103,21 +143,21 @@ export function WeakKeysPage() {
   ];
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="kp-density-stack max-w-6xl mx-auto">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Weak Keys & Adaptive Training
+          <h1 className="kp-page-title text-2xl sm:text-3xl font-extrabold tracking-tight">
+            Weak Keys &amp; Adaptive Training
           </h1>
-          <p className="text-sm mt-0.5" style={{ color: 'var(--kp-text-muted)' }}>
-            Automatically detects keys below 85% accuracy (min. 10 attempts) and builds targeted drills.
+          <p className="text-xs sm:text-sm mt-0.5" style={{ color: 'var(--kp-text-muted)' }}>
+            Detects keys below 85% accuracy or slow transitions and builds focused drills.
           </p>
         </div>
 
         <button
           type="button"
           onClick={startMultiWeakDrill}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold cursor-pointer"
+          className="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold cursor-pointer"
           style={{
             backgroundColor: 'var(--kp-accent)',
             color: 'var(--kp-accent-contrast)',
@@ -129,39 +169,87 @@ export function WeakKeysPage() {
       </div>
 
       {/* Overall Performance */}
-      <section aria-label="Overall keyboard performance" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <section aria-label="Overall keyboard performance" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
         {overviewCards.map((c) => {
           const Icon = c.icon;
           return (
             <div
               key={c.label}
-              className="rounded-2xl border p-4"
+              className="rounded-2xl border kp-density-stat"
               style={{
                 backgroundColor: 'var(--kp-bg-elevated)',
                 borderColor: 'var(--kp-border)',
                 boxShadow: 'var(--kp-shadow)',
               }}
             >
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase" style={{ color: 'var(--kp-text-soft)' }}>
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] font-semibold uppercase truncate" style={{ color: 'var(--kp-text-soft)' }}>
                   {c.label}
                 </span>
-                <Icon className={`w-4 h-4 ${c.color}`} aria-hidden="true" />
+                <Icon className={`w-4 h-4 shrink-0 ${c.color}`} aria-hidden="true" />
               </div>
-              <div className="text-2xl font-extrabold mt-1.5">{c.value}</div>
+              <div className="text-xl font-extrabold mt-1">{c.value}</div>
             </div>
           );
         })}
       </section>
 
-      {/* Personalized Recommendations */}
-      <WeakKeyRecommendations
-        recommendations={analysis.recommendations}
-        onAction={handleRecommendationAction}
-      />
+      {/* View Switcher: Accuracy & Weak Keys vs Speed Profile */}
+      <div
+        className="inline-flex flex-wrap items-center gap-1 rounded-xl p-1 border"
+        style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
+        role="tablist"
+        aria-label="Weak keys view"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'accuracy'}
+          onClick={() => setActiveTab('accuracy')}
+          className="min-h-11 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer"
+          style={{
+            backgroundColor: activeTab === 'accuracy' ? 'var(--kp-bg-elevated)' : 'transparent',
+            color: activeTab === 'accuracy' ? 'var(--kp-accent)' : 'var(--kp-text-muted)',
+          }}
+        >
+          <Target className="w-3.5 h-3.5" aria-hidden="true" />
+          Accuracy &amp; Weak Keys
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'speed'}
+          onClick={() => setActiveTab('speed')}
+          className="min-h-11 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold cursor-pointer"
+          style={{
+            backgroundColor: activeTab === 'speed' ? 'var(--kp-bg-elevated)' : 'transparent',
+            color: activeTab === 'speed' ? 'var(--kp-accent)' : 'var(--kp-text-muted)',
+          }}
+        >
+          <Gauge className="w-3.5 h-3.5" aria-hidden="true" />
+          Speed Profile ({analysis.slowestBigrams.length} transitions)
+        </button>
+      </div>
 
-      {/* Interactive Heatmap & Click Inspection */}
-      <section aria-label="Weak key keyboard heatmap" className="space-y-3">
+      {activeTab === 'speed' ? (
+        <SpeedProfilePanel
+          analysis={analysis}
+          keyboardStats={keyboardStats}
+          timingStats={timingStats}
+          onDrillSlowBigrams={(bgs) => startSlowBigramDrill(bgs)}
+          onDrillKey={(k) => startKeyDrill(k)}
+          defaultHeatmapType="speed"
+        />
+      ) : (
+        <>
+          {/* Personalized Recommendations */}
+          <WeakKeyRecommendations
+            recommendations={analysis.recommendations}
+            onAction={handleRecommendationAction}
+          />
+
+          {/* Interactive Heatmap & Click Inspection */}
+          <section aria-label="Weak key keyboard heatmap" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold">Weak-Key Heatmap</h2>
           <KeyboardLegend mode="heatmap" />
@@ -169,6 +257,7 @@ export function WeakKeysPage() {
 
         <VirtualKeyboard
           heatmapMode
+          compact
           keyboardStats={keyboardStats}
           selectedKeyId={selectedKeyInfo?.keyObj?.id || null}
           onSelectKey={handleSelectHeatmapKey}
@@ -302,6 +391,8 @@ export function WeakKeysPage() {
           ))}
         </div>
       </section>
+        </>
+      )}
     </div>
   );
 }

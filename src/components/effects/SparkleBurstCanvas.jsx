@@ -1,14 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { effectsBus } from './effectsBus';
-import { useVisualEffects } from '../../hooks/useVisualEffects';
+import { useMotion } from '../../hooks/useMotion';
 
 export function SparkleBurstCanvas() {
-  const { effectiveLevel } = useVisualEffects();
+  const motion = useMotion();
+  const { effectiveLevel, allowAuraAndRibbons } = motion;
   const canvasRef = useRef(null);
   const speedLinesRef = useRef(null);
+  const ribbonRef = useRef(null);
 
   useEffect(() => {
-    if (effectiveLevel === 'off') return undefined;
+    if (!allowAuraAndRibbons) return undefined;
 
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
@@ -17,22 +19,27 @@ export function SparkleBurstCanvas() {
 
     let particles = [];
     let animId = null;
-
     const syncSize = () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     syncSize();
     window.addEventListener('resize', syncSize);
 
     const drawLoop = () => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
       if (document.hidden || particles.length === 0) {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.clearRect(0, 0, vw, vh);
         animId = null;
         return;
       }
 
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.clearRect(0, 0, vw, vh);
       particles = particles.filter((p) => p.life > 0);
 
       for (const p of particles) {
@@ -68,7 +75,7 @@ export function SparkleBurstCanvas() {
       if (particles.length > 0) {
         animId = requestAnimationFrame(drawLoop);
       } else {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.clearRect(0, 0, vw, vh);
         animId = null;
       }
     };
@@ -82,7 +89,8 @@ export function SparkleBurstCanvas() {
         styles.getPropertyValue('--kp-warn').trim() || '#fbbf24',
       ];
 
-      const cap = effectiveLevel === 'reduced' ? Math.min(10, count) : Math.min(36, count);
+      const maxAllowed = 30;
+      const cap = Math.min(maxAllowed - particles.length, effectiveLevel === 'reduced' ? Math.min(10, count) : Math.min(30, count));
       for (let i = 0; i < cap; i++) {
         const angle = (Math.PI * 2 * i) / cap + Math.random() * 0.4;
         const vel = speed * (0.5 + Math.random() * 0.8);
@@ -117,21 +125,45 @@ export function SparkleBurstCanvas() {
       );
     };
 
+    const triggerTransformationRibbon = () => {
+      const el = ribbonRef.current;
+      if (!el || effectiveLevel !== 'full') return;
+      el.animate(
+        [
+          { opacity: 0, transform: 'translateX(-30%) rotate(-4deg) scale(0.95)' },
+          { opacity: 0.85, transform: 'translateX(0%) rotate(-2deg) scale(1)' },
+          { opacity: 0, transform: 'translateX(35%) rotate(2deg) scale(1.04)' },
+        ],
+        { duration: 900, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+      );
+    };
+
     const unsubscribe = effectsBus.subscribe((event) => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
       if (event.type === 'combo') {
-        const count = event.combo >= 50 ? 28 : 18;
+        const count = event.combo >= 50 ? 24 : 16;
         spawnBurst({
           count,
-          originX: canvas.width * 0.5,
-          originY: canvas.height * 0.35,
+          originX: vw * 0.5,
+          originY: vh * 0.35,
           speed: 5.5,
         });
-      } else if (event.type === 'level-up' || event.type === 'stage-complete') {
+      } else if (event.type === 'level-up') {
+        triggerSpeedLines();
+        triggerTransformationRibbon();
+        spawnBurst({
+          count: 28,
+          originX: vw * 0.5,
+          originY: vh * 0.32,
+          speed: 7.5,
+        });
+      } else if (event.type === 'stage-complete') {
         triggerSpeedLines();
         spawnBurst({
-          count: 34,
-          originX: canvas.width * 0.5,
-          originY: canvas.height * 0.32,
+          count: 28,
+          originX: vw * 0.5,
+          originY: vh * 0.32,
           speed: 7.5,
         });
       }
@@ -142,12 +174,21 @@ export function SparkleBurstCanvas() {
       window.removeEventListener('resize', syncSize);
       if (animId) cancelAnimationFrame(animId);
     };
-  }, [effectiveLevel]);
+  }, [allowAuraAndRibbons, effectiveLevel]);
 
-  if (effectiveLevel === 'off') return null;
+  if (!allowAuraAndRibbons) return null;
 
   return (
     <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden" aria-hidden="true">
+      {/* Level-up Transformation Ribbon */}
+      <div
+        ref={ribbonRef}
+        className="absolute left-0 right-0 top-[28%] h-14 opacity-0"
+        style={{
+          background:
+            'linear-gradient(90deg, transparent, var(--kp-accent-pink), var(--kp-accent), var(--kp-accent-blue), transparent)',
+        }}
+      />
       {/* Manga Speed Lines Burst */}
       <div
         ref={speedLinesRef}

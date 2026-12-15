@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 import {
   Star,
   Clock,
@@ -20,6 +19,8 @@ export function StageCompletionReport({
   stageNumber,
   metrics,
   evaluation,
+  xpPreview = null,
+  isPersonalBest = false,
   requiredAccuracy,
   recommendedWpm,
   hasNextStage,
@@ -29,8 +30,12 @@ export function StageCompletionReport({
   onPracticeWeakKeys,
 }) {
   const { passed, metAccuracy, metSpeed, stars, score, message } = evaluation;
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   const resultsRef = useRef(null);
+  const dialogueTextRef = useRef(null);
+  const timerRef = useRef(null);
 
   const hanaExpression = !passed
     ? 'worried'
@@ -44,32 +49,53 @@ export function StageCompletionReport({
     ? `${message} You clocked ${metrics.wpm} WPM at ${metrics.accuracy}% accuracy on Stage ${stageNumber}.`
     : `${message} You reached ${metrics.wpm} WPM and ${metrics.accuracy}% accuracy—let’s tune up and conquer Stage ${stageNumber}!`;
 
-  const [typedCount, setTypedCount] = useState(() =>
-    prefersReducedMotion ? vnDialogue.length : 0
-  );
-  const isDialogueDone = typedCount >= vnDialogue.length;
+  const [isDialogueDone, setIsDialogueDone] = useState(() => Boolean(prefersReducedMotion));
+
+  const finishDialogue = () => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (dialogueTextRef.current) {
+      dialogueTextRef.current.textContent = `“${vnDialogue}”`;
+    }
+    setIsDialogueDone(true);
+  };
 
   useEffect(() => {
     if (prefersReducedMotion) {
-      setTypedCount(vnDialogue.length);
+      if (dialogueTextRef.current) {
+        dialogueTextRef.current.textContent = `“${vnDialogue}”`;
+      }
+      setIsDialogueDone(true);
       return undefined;
     }
-    setTypedCount(0);
-    const interval = setInterval(() => {
-      setTypedCount((prev) => {
-        if (prev + 2 >= vnDialogue.length) {
-          clearInterval(interval);
-          return vnDialogue.length;
-        }
-        return prev + 2;
-      });
-    }, 22);
-    return () => clearInterval(interval);
-  }, [vnDialogue, prefersReducedMotion]);
 
-  const finishDialogue = () => {
-    setTypedCount(vnDialogue.length);
-  };
+    setIsDialogueDone(false);
+    let idx = 0;
+    const step = Math.max(6, Math.ceil(vnDialogue.length / 12)); // ~540ms reveal with minimal reflows
+    if (dialogueTextRef.current) {
+      dialogueTextRef.current.textContent = '“';
+    }
+    timerRef.current = setInterval(() => {
+      idx = Math.min(vnDialogue.length, idx + step);
+      if (dialogueTextRef.current) {
+        dialogueTextRef.current.textContent = `“${vnDialogue.slice(0, idx)}${idx >= vnDialogue.length ? '”' : ''}`;
+      }
+      if (idx >= vnDialogue.length) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+        setIsDialogueDone(true);
+      }
+    }, 45);
+
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [vnDialogue, prefersReducedMotion]);
 
   const skipToResults = () => {
     finishDialogue();
@@ -88,22 +114,25 @@ export function StageCompletionReport({
   }, [isDialogueDone]);
 
   return (
-    <motion.section
-      initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: prefersReducedMotion ? 0 : 0.25 }}
+    <section
       aria-label="Stage completion report"
-      className="space-y-5 max-w-3xl mx-auto"
+      className={`${prefersReducedMotion ? '' : 'kp-enter-up '}space-y-5 max-w-3xl mx-auto`}
     >
       {/* Visual-Novel Dialogue Scene */}
       <Card className="p-4 sm:p-6 space-y-3" style={{ background: 'var(--kp-hero-gradient)' }}>
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge>Hana • Flight Instructor</Badge>
             {stageNumber && (
               <span className="text-xs font-extrabold" style={{ color: 'var(--kp-text-muted)' }}>
                 Stage {stageNumber}: {stageTitle}
               </span>
+            )}
+            {xpPreview?.xpAmount > 0 && (
+              <Badge color="var(--kp-success)">+{xpPreview.xpAmount} XP</Badge>
+            )}
+            {isPersonalBest && (
+              <Badge color="var(--kp-accent-pink)">New Best</Badge>
             )}
           </div>
           {!isDialogueDone && (
@@ -139,7 +168,7 @@ export function StageCompletionReport({
             aria-label={isDialogueDone ? 'Dialogue complete' : 'Click or press Enter to reveal dialogue'}
           >
             <p className="text-sm sm:text-base font-bold leading-relaxed min-h-[3.25rem]">
-              “{vnDialogue.slice(0, typedCount)}”
+              <span ref={dialogueTextRef}>“{prefersReducedMotion ? `${vnDialogue}”` : ''}</span>
               {!isDialogueDone && (
                 <span className="inline-block w-1.5 h-4 ml-1 align-middle kp-caret" aria-hidden="true" />
               )}
@@ -153,24 +182,23 @@ export function StageCompletionReport({
 
       {/* Score & Performance Results Card */}
       <Card ref={resultsRef} className="p-6 sm:p-7 space-y-6 text-center">
-        {/* 5 Animated Stars */}
+        {/* 5 Animated Stars (CSS transform & opacity only) */}
         <div className="flex items-center justify-center gap-2" aria-label={`Earned ${stars} out of 5 stars`}>
           {[1, 2, 3, 4, 5].map((n) => {
             const earned = n <= stars;
             return (
-              <motion.div
+              <div
                 key={n}
-                initial={prefersReducedMotion ? false : { scale: 0.65, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ delay: prefersReducedMotion ? 0 : n * 0.07, type: 'spring', stiffness: 320 }}
+                className={prefersReducedMotion ? '' : 'kp-star-pop'}
+                style={prefersReducedMotion ? undefined : { animationDelay: `${n * 55}ms` }}
               >
                 <Star
                   className={`w-9 h-9 sm:w-11 sm:h-11 ${
-                    earned ? 'text-amber-400 fill-amber-400 drop-shadow-sm' : 'opacity-20'
+                    earned ? 'text-amber-400 fill-amber-400' : 'opacity-20'
                   }`}
                   aria-hidden="true"
                 />
-              </motion.div>
+              </div>
             );
           })}
         </div>
@@ -319,6 +347,6 @@ export function StageCompletionReport({
           )}
         </div>
       </Card>
-    </motion.section>
+    </section>
   );
 }

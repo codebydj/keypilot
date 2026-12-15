@@ -1,7 +1,15 @@
 import { useRef, useState, useEffect } from 'react';
 import { Play, Keyboard } from 'lucide-react';
 import { effectsBus } from '../effects/effectsBus';
-import { useVisualEffects } from '../../hooks/useVisualEffects';
+import { useMotion } from '../../hooks/useMotion';
+import { useApp } from '../../context/AppContext';
+
+const COMBO_SFX_MAP = {
+  10: { jp: 'パチッ!', en: 'NICE!' },
+  25: { jp: 'ズバッ!', en: 'SHARP!' },
+  50: { jp: 'キラッ!', en: 'SPARK!' },
+  100: { jp: 'ゴゴゴ!', en: 'OVERDRIVE!' },
+};
 
 export function TypingArea({
   passage,
@@ -13,29 +21,95 @@ export function TypingArea({
   onResume,
   preserveWhitespace = false,
   showWhitespace = false,
+  compact = false,
 }) {
   const inputRef = useRef(null);
   const cardRef = useRef(null);
   const currentCharRef = useRef(null);
+  const blindErrRef = useRef(null);
+  const blindErrTimerRef = useRef(null);
+  const errorCrossRef = useRef(null);
+  const errorCrossTimerRef = useRef(null);
+  const wordPopRef = useRef(null);
+  const wordPopTimerRef = useRef(null);
+  const sfxPopRef = useRef(null);
+  const sfxPopTimerRef = useRef(null);
   const [isFocused, setIsFocused] = useState(true);
-  const { effectiveLevel } = useVisualEffects();
+  const motion = useMotion();
+  const { settings } = useApp();
 
-  // Subtle non-blocking error pulse via WAAPI (zero React re-renders per keystroke)
+  const caretStyle = settings?.caretStyle || 'underline';
+  const smoothCaret = settings?.smoothCaret !== false;
+  const blindMode = Boolean(settings?.blindMode);
+  const showSfxCaptions = settings?.sfxCaptions !== false;
+  const textSizePx = Math.max(18, Math.min(36, Number(settings?.typingTextSize) || 26));
+
+  // Focus-mode DOM-ref effects (zero React re-renders per keystroke)
   useEffect(() => {
-    if (effectiveLevel !== 'full') return undefined;
     return effectsBus.subscribe((event) => {
-      if (event.type !== 'error' || !cardRef.current) return;
-      cardRef.current.animate(
-        [
-          { transform: 'translateX(0)' },
-          { transform: 'translateX(-2px)' },
-          { transform: 'translateX(2px)' },
-          { transform: 'translateX(0)' },
-        ],
-        { duration: 140, easing: 'ease-out' }
-      );
+      if (event.type === 'error') {
+        if (blindErrRef.current) {
+          blindErrRef.current.dataset.active = 'true';
+          blindErrRef.current.style.opacity = '1';
+          clearTimeout(blindErrTimerRef.current);
+          blindErrTimerRef.current = setTimeout(() => {
+            if (blindErrRef.current) {
+              blindErrRef.current.dataset.active = 'false';
+              blindErrRef.current.style.opacity = '0';
+            }
+          }, 550);
+        }
+        if (motion.isFocusEffectAllowed('error-cross') && errorCrossRef.current) {
+          errorCrossRef.current.style.opacity = '1';
+          errorCrossRef.current.style.transform = 'scale(1.08)';
+          clearTimeout(errorCrossTimerRef.current);
+          errorCrossTimerRef.current = setTimeout(() => {
+            if (errorCrossRef.current) {
+              errorCrossRef.current.style.opacity = '0';
+              errorCrossRef.current.style.transform = 'scale(0.85)';
+            }
+          }, 360);
+        }
+        if (motion.effectiveLevel === 'full' && cardRef.current) {
+          cardRef.current.animate(
+            [
+              { transform: 'translateX(0)' },
+              { transform: 'translateX(-2px)' },
+              { transform: 'translateX(2px)' },
+              { transform: 'translateX(0)' },
+            ],
+            { duration: 140, easing: 'ease-out' }
+          );
+        }
+      } else if (event.type === 'word-complete') {
+        if (motion.isFocusEffectAllowed('word-pop') && wordPopRef.current) {
+          const el = wordPopRef.current;
+          el.classList.remove('kp-word-pop-active');
+          void el.offsetWidth;
+          el.classList.add('kp-word-pop-active');
+          clearTimeout(wordPopTimerRef.current);
+          wordPopTimerRef.current = setTimeout(() => {
+            el.classList.remove('kp-word-pop-active');
+          }, 260);
+        }
+      } else if (event.type === 'combo') {
+        if (motion.isFocusEffectAllowed('combo-sfx') && sfxPopRef.current) {
+          const sfx = COMBO_SFX_MAP[event.combo] || { jp: 'シュッ!', en: `${event.combo}x!` };
+          const el = sfxPopRef.current;
+          el.textContent = showSfxCaptions ? `${sfx.jp} ${sfx.en}` : sfx.jp;
+          el.style.opacity = '1';
+          el.style.transform = 'translateY(0) scale(1)';
+          clearTimeout(sfxPopTimerRef.current);
+          sfxPopTimerRef.current = setTimeout(() => {
+            if (sfxPopRef.current) {
+              sfxPopRef.current.style.opacity = '0';
+              sfxPopRef.current.style.transform = 'translateY(-4px) scale(0.92)';
+            }
+          }, 950);
+        }
+      }
     });
-  }, [effectiveLevel]);
+  }, [motion, showSfxCaptions]);
 
   const focusTypingInput = () => {
     inputRef.current?.focus({ preventScroll: true });
@@ -69,7 +143,11 @@ export function TypingArea({
     <div
       ref={cardRef}
       onClick={focusTypingInput}
-      className="relative rounded-2xl border p-4 sm:p-6 select-none cursor-text transition-all scroll-mt-24 scroll-mb-48"
+      className={`relative rounded-2xl border select-none cursor-text transition-all scroll-mt-24 scroll-mb-48 ${
+        compact
+          ? 'p-3.5 sm:p-4 flex-1 min-h-[120px] flex flex-col overflow-hidden'
+          : 'p-4 sm:p-6'
+      }`}
       style={{
         backgroundColor: 'var(--kp-bg-elevated)',
         borderColor: isFocused ? 'var(--kp-accent)' : 'var(--kp-border)',
@@ -95,7 +173,7 @@ export function TypingArea({
       />
 
       {/* Passage Header */}
-      <div className="flex items-center justify-between gap-2 mb-3 pb-2.5 border-b" style={{ borderColor: 'var(--kp-border)' }}>
+      <div className={`flex items-center justify-between gap-2 pb-2 border-b shrink-0 ${compact ? 'mb-2' : 'mb-3'}`} style={{ borderColor: 'var(--kp-border)' }}>
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-xs font-bold uppercase tracking-wider shrink-0" style={{ color: 'var(--kp-accent)' }}>
             {passage.category}
@@ -105,18 +183,65 @@ export function TypingArea({
             {passage.title}
           </span>
         </div>
-        <span className="text-xs font-mono-typing shrink-0" style={{ color: 'var(--kp-text-soft)' }}>
-          {typedText.length} / {passage.text.length}
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <span
+            ref={sfxPopRef}
+            aria-hidden="true"
+            style={{
+              opacity: 0,
+              transform: 'translateY(-4px) scale(0.92)',
+              color: 'var(--kp-accent)',
+              backgroundColor: 'var(--kp-bg-subtle)',
+              borderColor: 'var(--kp-accent)',
+            }}
+            className="text-[11px] font-black px-2 py-0.5 rounded-full border transition-all duration-150 pointer-events-none"
+          />
+          <span
+            ref={wordPopRef}
+            aria-hidden="true"
+            style={{ opacity: 0, color: 'var(--kp-success)' }}
+            className="text-[11px] font-black pointer-events-none"
+          >
+            ✦
+          </span>
+          <span
+            ref={errorCrossRef}
+            aria-hidden="true"
+            style={{
+              opacity: 0,
+              transform: 'scale(0.85)',
+              color: 'var(--kp-danger)',
+              backgroundColor: 'var(--kp-typing-incorrect-bg)',
+            }}
+            className="text-[11px] font-black px-1.5 py-0.5 rounded-md transition-all duration-100 pointer-events-none"
+          >
+            ✕
+          </span>
+          {blindMode && (
+            <span
+              ref={blindErrRef}
+              data-active="false"
+              style={{ opacity: 0, color: 'var(--kp-danger)', backgroundColor: 'var(--kp-typing-incorrect-bg)' }}
+              className="text-[11px] font-extrabold px-2 py-0.5 rounded-md transition-opacity duration-150"
+            >
+              Mismatch
+            </span>
+          )}
+          <span className="text-xs font-mono-typing" style={{ color: 'var(--kp-text-soft)' }}>
+            {typedText.length} / {passage.text.length}
+          </span>
+        </div>
       </div>
 
       {/* Character-by-character passage display */}
       <div
         className={`font-mono-typing leading-relaxed tracking-wide break-words ${
-          preserveWhitespace
-            ? 'whitespace-pre-wrap text-lg sm:text-xl md:text-2xl'
-            : 'text-2xl md:text-3xl'
-        }`}
+          compact ? 'flex-1 min-h-0 overflow-y-auto pr-1' : ''
+        } ${preserveWhitespace ? 'whitespace-pre-wrap' : ''}`}
+        style={{
+          fontSize: `${preserveWhitespace ? Math.max(16, textSizePx - 4) : textSizePx}px`,
+          lineHeight: 1.48,
+        }}
         aria-label="Typing passage"
       >
         {passage.text.split('').map((char, index) => {
@@ -126,9 +251,19 @@ export function TypingArea({
           const isCorrect = isTyped && typedChar === char;
           const isIncorrect = isTyped && typedChar !== char;
 
-          let className = 'transition-colors duration-75 ';
+          const caretClass =
+            caretStyle === 'block'
+              ? 'kp-caret-block'
+              : caretStyle === 'line'
+              ? 'kp-caret-line'
+              : 'kp-caret';
+
+          let className = smoothCaret ? 'transition-colors duration-75 ' : '';
           let charStyle;
-          if (isCorrect) {
+          if (isTyped && blindMode) {
+            className += 'opacity-45';
+            charStyle = { color: 'var(--kp-text-soft)' };
+          } else if (isCorrect) {
             charStyle = { color: 'var(--kp-typing-correct)' };
           } else if (isIncorrect) {
             className += 'rounded-xs underline decoration-wavy decoration-2';
@@ -137,7 +272,7 @@ export function TypingArea({
               backgroundColor: 'var(--kp-typing-incorrect-bg)',
             };
           } else if (isCurrent) {
-            className += 'kp-caret font-semibold';
+            className += `${caretClass}${smoothCaret ? ' kp-caret-smooth' : ''} font-semibold`;
           } else {
             className += 'opacity-65';
           }
@@ -145,7 +280,7 @@ export function TypingArea({
           let displayChar = char;
           if (char === '\n') {
             displayChar = preserveWhitespace || showWhitespace ? '↵\n' : '\n';
-          } else if (char === ' ' && (isIncorrect || showWhitespace)) {
+          } else if (char === ' ' && ((!blindMode && isIncorrect) || showWhitespace)) {
             displayChar = '·';
           }
 

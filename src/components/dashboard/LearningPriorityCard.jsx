@@ -1,0 +1,111 @@
+import { BookOpen, Play, ArrowRight } from 'lucide-react';
+import { Card } from '../ui';
+import { DifficultyBadge } from '../curriculum/DifficultyBadge';
+import { resolveStageDifficultyTier } from '../../utils/lessonPresentation';
+
+export function LearningPriorityCard({
+  hasProgress,
+  stage,
+  completedStages,
+  totalStages,
+  onStartStage,
+  onBrowseLessons,
+}) {
+  const completionPct = totalStages > 0 ? Math.round((completedStages / totalStages) * 100) : 0;
+  const difficultyTier = resolveStageDifficultyTier(stage);
+
+  return (
+    <Card
+      as="section"
+      aria-label="Your next lesson"
+      className="p-5 sm:p-6 space-y-4"
+      style={{ borderColor: 'var(--kp-accent)' }}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <span
+            className="p-2.5 rounded-xl border shrink-0"
+            style={{
+              backgroundColor: 'var(--kp-bg-subtle)',
+              borderColor: 'var(--kp-border)',
+            }}
+          >
+            <BookOpen className="w-5 h-5" style={{ color: 'var(--kp-accent)' }} aria-hidden="true" />
+          </span>
+          <div className="space-y-1 min-w-0">
+            <div className="text-xs font-extrabold uppercase tracking-wider" style={{ color: 'var(--kp-accent)' }}>
+              Your Next Lesson
+            </div>
+            <h2 className="text-lg sm:text-xl font-extrabold leading-tight">
+              {stage
+                ? `Stage ${stage.stageNumber} – ${stage.title}`
+                : 'Stage 1 – Home Row Posture & Anchors'}
+            </h2>
+            <p className="text-xs sm:text-sm" style={{ color: 'var(--kp-text-muted)' }}>
+              {hasProgress
+                ? `Continue where you left off in ${stage?.sectionTitle || 'the Academy'}.`
+                : 'Start here with simple home-row keys to build comfort and accuracy.'}
+            </p>
+          </div>
+        </div>
+
+        <DifficultyBadge tier={difficultyTier} />
+      </div>
+
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between text-xs font-semibold">
+          <span style={{ color: 'var(--kp-text-muted)' }}>
+            Academy Progress: {completedStages} of {totalStages} stages completed
+          </span>
+          <span style={{ color: 'var(--kp-accent)' }}>{completionPct}%</span>
+        </div>
+        <div
+          className="h-2.5 w-full rounded-full overflow-hidden"
+          style={{ backgroundColor: 'var(--kp-bg-subtle)' }}
+          role="progressbar"
+          aria-valuenow={completionPct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Academy completion percentage"
+        >
+          <div
+            className="h-full rounded-full transition-all duration-300"
+            style={{
+              width: `${Math.max(completionPct, hasProgress ? 3 : 0)}%`,
+              backgroundColor: 'var(--kp-accent)',
+            }}
+          />
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3 pt-1">
+        <button
+          type="button"
+          onClick={onStartStage}
+          className="min-h-11 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-extrabold cursor-pointer shadow-sm transition-transform hover:scale-[1.01]"
+          style={{
+            backgroundColor: 'var(--kp-accent)',
+            color: 'var(--kp-accent-contrast)',
+          }}
+        >
+          <Play className="w-4 h-4" aria-hidden="true" />
+          <span>{hasProgress ? 'Continue' : 'Start Learning'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onBrowseLessons}
+          className="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer"
+          style={{
+            backgroundColor: 'var(--kp-bg-subtle)',
+            borderColor: 'var(--kp-border)',
+            color: 'var(--kp-text)',
+          }}
+        >
+          <span>All Lessons</span>
+          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+      </div>
+    </Card>
+  );
+}

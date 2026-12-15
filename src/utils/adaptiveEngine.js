@@ -8,14 +8,43 @@ import {
 import { getFingerForKey } from '../data/keyboard/fingerMapping.js';
 import { KEY_WORDS_BANK, SHORT_SENTENCE_BANK } from '../data/adaptive/exerciseTemplates.js';
 
-export function analyzeKeyboardStats(keyboardStats = {}, adaptiveProgress = {}, minSample = MIN_KEY_SAMPLE_SIZE) {
+export function formatBigramDisplay(bigram = '') {
+  if (typeof bigram !== 'string' || bigram.length < 2) return bigram;
+  return `${bigram[0]}→${bigram[1]}`;
+}
+
+export function analyzeKeyboardStats(
+  keyboardStats = {},
+  adaptiveProgress = {},
+  minSample = MIN_KEY_SAMPLE_SIZE,
+  timingStats = null
+) {
   const now = Date.now();
-  const entries = Object.entries(keyboardStats)
-    .filter(([key]) => key !== ' ')
-    .map(([key, stat]) => {
-      const total = stat.total || 0;
-      const correct = stat.correct || 0;
-      const incorrect = stat.incorrect || 0;
+  const timingKeys = timingStats?.keys && typeof timingStats.keys === 'object' ? timingStats.keys : {};
+  const timingBigrams =
+    timingStats?.bigrams && typeof timingStats.bigrams === 'object' ? timingStats.bigrams : {};
+
+  // Baseline latency across qualified keys with >= minSample attempts
+  const qualifiedTimingKeys = Object.entries(timingKeys)
+    .filter(([k, s]) => k !== ' ' && (s?.attempts || 0) >= minSample && (s?.avgLatencyMs || 0) > 0);
+  const baselineKeyLatencyMs = qualifiedTimingKeys.length
+    ? Math.round(
+        qualifiedTimingKeys.reduce((sum, [, s]) => sum + s.avgLatencyMs, 0) /
+          qualifiedTimingKeys.length
+      )
+    : 0;
+
+  // Include keys present either in keyboardStats or timingStats
+  const allKeySet = new Set([...Object.keys(keyboardStats), ...Object.keys(timingKeys)]);
+  const entries = Array.from(allKeySet)
+    .filter((key) => key !== ' ')
+    .map((key) => {
+      const stat = keyboardStats[key] || {};
+      const tStat = timingKeys[key] || {};
+      const total = Math.max(stat.total || 0, tStat.attempts || 0);
+      const hasKStats = (stat.total || 0) > 0;
+      const correct = hasKStats ? stat.correct || 0 : Math.max(0, total - (tStat.errors || 0));
+      const incorrect = hasKStats ? stat.incorrect || 0 : tStat.errors || 0;
       const accuracy = total > 0 ? Math.round((correct / total) * 1000) / 10 : 100;
       const classification = classifyKeyAccuracy(accuracy, total);
       const finger = getFingerForKey(key);
@@ -25,6 +54,19 @@ export function analyzeKeyboardStats(keyboardStats = {}, adaptiveProgress = {}, 
       const prevAccuracy = adaptiveProgress[key]?.lastAccuracy ?? null;
       const improvement = prevAccuracy !== null ? Math.round((accuracy - prevAccuracy) * 10) / 10 : null;
       const isMastered = total >= MASTERY_MIN_ATTEMPTS && accuracy >= 95;
+
+      const avgLatencyMs = tStat.avgLatencyMs || 0;
+      const p90LatencyMs = tStat.p90LatencyMs || 0;
+      const timingAttempts = tStat.attempts || 0;
+      const slowerKeyPct =
+        baselineKeyLatencyMs > 0 && avgLatencyMs > 0
+          ? Math.round(((avgLatencyMs - baselineKeyLatencyMs) / baselineKeyLatencyMs) * 100)
+          : 0;
+      const isSlowKey =
+        timingAttempts >= minSample &&
+        avgLatencyMs > 0 &&
+        (avgLatencyMs >= Math.max(250, Math.round(baselineKeyLatencyMs * 1.25)) ||
+          p90LatencyMs >= Math.max(420, Math.round(baselineKeyLatencyMs * 1.7)));
 
       return {
         key,
@@ -39,6 +81,11 @@ export function analyzeKeyboardStats(keyboardStats = {}, adaptiveProgress = {}, 
         improvement,
         isMastered,
         hasEnoughData: total >= minSample,
+        timingAttempts,
+        avgLatencyMs,
+        p90LatencyMs,
+        slowerKeyPct,
+        isSlowKey,
       };
     });
 
@@ -46,6 +93,52 @@ export function analyzeKeyboardStats(keyboardStats = {}, adaptiveProgress = {}, 
   const weakKeys = qualified
     .filter((e) => e.accuracy < 85)
     .sort((a, b) => a.accuracy - b.accuracy || b.incorrect - a.incorrect);
+
+  const slowKeys = entries
+    .filter((e) => e.isSlowKey)
+    .sort((a, b) => b.avgLatencyMs - a.avgLatencyMs);
+
+  const slowestKeys = entries
+    .filter((e) => e.timingAttempts >= minSample && e.avgLatencyMs > 0)
+    .sort((a, b) => b.avgLatencyMs - a.avgLatencyMs)
+    .slice(0, 10);
+
+  // Bigram analysis (keeping the minSample = 10 threshold)
+  const qualifiedBigramEntries = Object.entries(timingBigrams)
+    .filter(([, b]) => (b?.attempts || 0) >= minSample && (b?.avgLatencyMs || 0) > 0)
+    .map(([bigram, b]) => ({
+      bigram,
+      display: formatBigramDisplay(bigram),
+      attempts: b.attempts,
+      errors: b.errors || 0,
+      avgLatencyMs: b.avgLatencyMs,
+    }));
+
+  const baselineBigramLatencyMs = qualifiedBigramEntries.length
+    ? Math.round(
+        qualifiedBigramEntries.reduce((sum, b) => sum + b.avgLatencyMs, 0) /
+          qualifiedBigramEntries.length
+      )
+    : 0;
+
+  const slowestBigrams = qualifiedBigramEntries
+    .map((b) => {
+      const slowerPct =
+        baselineBigramLatencyMs > 0
+          ? Math.round(((b.avgLatencyMs - baselineBigramLatencyMs) / baselineBigramLatencyMs) * 100)
+          : 0;
+      const isSlow =
+        b.avgLatencyMs >= Math.max(220, Math.round(baselineBigramLatencyMs * 1.2));
+      return {
+        ...b,
+        slowerPct,
+        isSlow,
+      };
+    })
+    .sort((a, b) => b.avgLatencyMs - a.avgLatencyMs)
+    .slice(0, 12);
+
+  const slowBigrams = slowestBigrams.filter((b) => b.isSlow);
 
   const masteredKeys = entries.filter((e) => e.isMastered);
   const mostIncorrectKeys = [...qualified].sort((a, b) => b.incorrect - a.incorrect).slice(0, 5);
@@ -97,6 +190,29 @@ export function analyzeKeyboardStats(keyboardStats = {}, adaptiveProgress = {}, 
       });
     }
 
+    if (slowBigrams.length > 0) {
+      const topBg = slowBigrams[0];
+      const pctText =
+        topBg.slowerPct > 0 ? `${topBg.slowerPct}% slower than your average` : 'noticeably slower';
+      recommendations.push({
+        id: 'slow-bigram',
+        text: `Your ${topBg.display} transition is ${pctText} (${topBg.avgLatencyMs} ms avg).`,
+        targetBigrams: slowBigrams.slice(0, 5).map((b) => b.bigram),
+        targetKeys: Array.from(new Set(slowBigrams.slice(0, 3).flatMap((b) => b.bigram.split('')))),
+        actionType: 'train-bigram',
+      });
+    }
+
+    const highAccSlowKey = slowKeys.find((k) => k.accuracy >= 85);
+    if (highAccSlowKey) {
+      recommendations.push({
+        id: 'slow-accurate-key',
+        text: `Key "${highAccSlowKey.key.toUpperCase()}" has ${highAccSlowKey.accuracy}% accuracy but averages ${highAccSlowKey.avgLatencyMs} ms. Practice quick bursts to build speed.`,
+        targetKeys: [highAccSlowKey.key],
+        actionType: 'train-key',
+      });
+    }
+
     const improved = qualified.find((e) => e.improvement !== null && e.improvement > 1);
     if (improved) {
       recommendations.push({
@@ -122,6 +238,12 @@ export function analyzeKeyboardStats(keyboardStats = {}, adaptiveProgress = {}, 
     entries,
     qualified,
     weakKeys,
+    slowKeys,
+    slowestKeys,
+    slowestBigrams,
+    slowBigrams,
+    baselineKeyLatencyMs,
+    baselineBigramLatencyMs,
     masteredKeys,
     mostIncorrectKeys,
     lowestAccuracyKeys,
@@ -131,6 +253,72 @@ export function analyzeKeyboardStats(keyboardStats = {}, adaptiveProgress = {}, 
     totalIncorrect,
     overallAccuracy,
     recommendations,
+  };
+}
+
+const BIGRAM_WORD_BANK = [
+  'the', 'this', 'that', 'there', 'with', 'then', 'when', 'what', 'where', 'which',
+  'quick', 'quiet', 'queen', 'equal', 'query', 'quote', 'require', 'sequence', 'unique',
+  'about', 'after', 'again', 'against', 'almost', 'already', 'always', 'another', 'around',
+  'because', 'before', 'between', 'build', 'change', 'check', 'clean', 'could', 'create',
+  'every', 'example', 'factor', 'first', 'focus', 'follow', 'found', 'frame', 'function',
+  'general', 'github', 'great', 'group', 'handle', 'hover', 'index', 'input', 'into',
+  'jacket', 'just', 'keep', 'key', 'keyboard', 'known', 'large', 'later', 'learn', 'level',
+  'light', 'local', 'logic', 'longer', 'matrix', 'memory', 'metric', 'module', 'motion',
+  'narrow', 'never', 'number', 'object', 'other', 'output', 'panel', 'parse', 'pattern',
+  'people', 'pilot', 'place', 'point', 'power', 'practice', 'print', 'profile', 'project',
+  'python', 'queue', 'range', 'react', 'ready', 'record', 'return', 'right', 'round',
+  'route', 'sample', 'scale', 'score', 'script', 'search', 'second', 'select', 'session',
+  'shift', 'should', 'signal', 'simple', 'single', 'slow', 'small', 'smooth', 'sound',
+  'space', 'speed', 'stage', 'start', 'state', 'steady', 'still', 'store', 'stream',
+  'string', 'strong', 'style', 'switch', 'symbol', 'system', 'table', 'target', 'theme',
+  'think', 'third', 'those', 'three', 'through', 'timing', 'token', 'total', 'touch',
+  'track', 'train', 'transition', 'typed', 'under', 'until', 'update', 'value', 'verify',
+  'visual', 'water', 'while', 'white', 'whole', 'window', 'words', 'world', 'would', 'write',
+  'young', 'zebra', 'zero', 'zone',
+];
+
+export function generateBigramDrill({
+  targetBigrams = [],
+  drillTitle = 'Slow Bigram Drill',
+  difficultyLevel = 2,
+}) {
+  const cleanBigrams = targetBigrams
+    .filter((b) => typeof b === 'string' && b.length >= 2)
+    .slice(0, 6);
+  const bigrams = cleanBigrams.length > 0 ? cleanBigrams : ['th', 'qu', 'st', 're'];
+
+  const allBankWords = Array.from(
+    new Set([
+      ...BIGRAM_WORD_BANK,
+      ...Object.values(KEY_WORDS_BANK).flat(),
+    ])
+  );
+
+  const drillParts = [];
+  for (const bg of bigrams) {
+    const matchingWords = allBankWords.filter((w) => w.toLowerCase().includes(bg.toLowerCase()));
+    if (matchingWords.length > 0) {
+      drillParts.push(...matchingWords.slice(0, 3));
+    } else {
+      // Fallback for code/operator bigrams like => or ->
+      drillParts.push(bg, `${bg}`, `a${bg}b`);
+    }
+  }
+
+  // Repeat cleanly up to balanced ~14-18 tokens
+  const tokens = [];
+  for (let i = 0; i < Math.max(14, drillParts.length); i++) {
+    tokens.push(drillParts[i % drillParts.length]);
+  }
+
+  return {
+    title: drillTitle,
+    targetKeys: Array.from(new Set(bigrams.flatMap((b) => b.split('')))),
+    targetBigrams: bigrams,
+    difficultyLevel,
+    difficultyInfo: getAdaptiveDifficultyLevel(difficultyLevel === 1 ? 65 : difficultyLevel === 3 ? 90 : 80),
+    text: tokens.join(' ').trim(),
   };
 }
 

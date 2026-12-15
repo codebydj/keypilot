@@ -12,6 +12,7 @@ import {
   _resetStorageMemoryCacheForTests,
 } from './storage.js';
 import { idbStore, IDB_COLLECTIONS } from './idbStore.js';
+import { mergeTimingStatsObjects } from './timingMetrics.js';
 import { calculateLevelInfo } from './gamification/levelCalculator.js';
 import { getLocalDateKey } from '../data/missions/dailyMissions.js';
 
@@ -559,6 +560,11 @@ export function mergeBackupSnapshots(currentSnapshot = {}, incomingSnapshot = {}
         break;
       }
 
+      case KEYS.TIMING_STATS: {
+        mergedData[key] = mergeTimingStatsObjects(a, b);
+        break;
+      }
+
       case KEYS.MISTAKE_HISTORY: {
         mergedData[key] = dedupeByKey(
           [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])],
@@ -572,6 +578,13 @@ export function mergeBackupSnapshots(currentSnapshot = {}, incomingSnapshot = {}
           [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])],
           (g) => g.id || `${g.timestamp || ''}_${g.gameId || g.mode || ''}`
         ).slice(0, 200);
+        break;
+      }
+
+      case KEYS.LAST_RESULT: {
+        const ta = a?.savedAt ? Date.parse(a.savedAt) : 0;
+        const tb = b?.savedAt ? Date.parse(b.savedAt) : 0;
+        mergedData[key] = safeClone(tb > ta ? b : a || b);
         break;
       }
 

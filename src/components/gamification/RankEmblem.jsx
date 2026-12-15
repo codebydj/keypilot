@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-export function RankEmblem({ rank, size = 44, locked = false, className = '' }) {
+export function RankEmblem({ rank, size = 44, locked = false, celFlash = false, className = '' }) {
   const uid = useId().replace(/:/g, '');
   const tier = rank?.tier || 1;
   const color = rank?.badgeColor || 'var(--kp-accent)';
@@ -94,13 +94,14 @@ export function RankEmblem({ rank, size = 44, locked = false, className = '' }) 
       viewBox="0 0 48 48"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={`shrink-0 ${locked ? 'opacity-45 grayscale' : ''} ${className}`}
+      className={`shrink-0 ${locked ? 'opacity-45 grayscale' : ''} ${celFlash ? 'kp-cel-flash' : ''} ${className}`}
       aria-label={rank?.title ? `${rank.title} emblem` : 'Rank emblem'}
       role="img"
     >
       <defs>
         <linearGradient id={gradId} x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor={color} />
+          <stop offset="60%" stopColor="var(--kp-rank-tint)" />
           <stop offset="100%" stopColor="var(--kp-accent)" />
         </linearGradient>
       </defs>

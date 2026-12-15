@@ -1,75 +1,244 @@
-import { useState, useCallback, useRef } from 'react';
-import { Gamepad2, Play, RotateCcw, ArrowLeft, Flame } from 'lucide-react';
+import { useState, useCallback, useRef, useEffect, startTransition } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Gamepad2, Play, Flame } from 'lucide-react';
 import { GAME_DEFINITIONS, getPassageForGame } from '../data/games/gameDefinitions';
 import { useTypingEngine } from '../hooks/useTypingEngine';
+import { useApp } from '../context/AppContext';
 import { useGamificationContext } from '../context/GamificationContext';
+import { buildResultPayload, predictNewBadgesInMemory } from '../utils/resultBuilder';
+import { computeModePersonalBest } from '../utils/features6E4';
+import { saveLastResult } from '../utils/storage';
+import {
+  scheduleDeferredTask,
+  flushAllDeferredPersistenceSync,
+} from '../utils/deferredPersistence';
+import { soundManager } from '../utils/soundManager';
+import { PracticeLayout } from '../components/layout/PracticeLayout';
 import { TypingArea } from '../components/typing/TypingArea';
+import { VirtualKeyboard } from '../components/keyboard/VirtualKeyboard';
+import { HanaPanelCompact } from '../components/companion/HanaPanel';
 import { formatDuration } from '../utils/typingMetrics';
 
 export function GamesPage() {
-  const { gameHistory, recordGameResult } = useGamificationContext();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const {
+    settings,
+    sessions,
+    lessonsProgress,
+    stageProgress,
+    stageAttempts,
+    keyboardStats,
+    summary,
+    setIsFocusMode,
+  } = useApp();
+  const {
+    gameHistory,
+    profile,
+    streaks,
+    achievementsState,
+    soundSettings,
+    recordGameResult,
+  } = useGamificationContext();
+
   const [activeGame, setActiveGame] = useState(null);
   const [passage, setPassage] = useState('');
   const [combo, setCombo] = useState(0);
   const [maxCombo, setMaxCombo] = useState(0);
   const [comboScore, setComboScore] = useState(0);
   const [errorsInRun, setErrorsInRun] = useState(0);
-  const [gameResult, setGameResult] = useState(null);
 
-  const survivalEndedRef = useRef(false);
+  const comboRef = useRef(0);
+  const maxComboRef = useRef(0);
+  const comboScoreRef = useRef(0);
+  const submittedRunRef = useRef(false);
+  const navigatingToResultRef = useRef(false);
+  const sessionMistakesRef = useRef([]);
+
+  useEffect(() => {
+    setIsFocusMode(Boolean(activeGame));
+    return () => setIsFocusMode(false);
+  }, [activeGame, setIsFocusMode]);
+
+  useEffect(() => {
+    return () => {
+      if (!navigatingToResultRef.current) {
+        flushAllDeferredPersistenceSync();
+      }
+    };
+  }, []);
+
+  const startGame = useCallback((game) => {
+    flushAllDeferredPersistenceSync();
+    submittedRunRef.current = false;
+    navigatingToResultRef.current = false;
+    sessionMistakesRef.current = [];
+    comboRef.current = 0;
+    maxComboRef.current = 0;
+    comboScoreRef.current = 0;
+    setActiveGame(game);
+    setPassage(getPassageForGame(game.id));
+    setCombo(0);
+    setMaxCombo(0);
+    setComboScore(0);
+    setErrorsInRun(0);
+  }, []);
+
+  useEffect(() => {
+    const autoId = location.state?.autoGameId;
+    if (!autoId) return;
+    const found = GAME_DEFINITIONS.find((g) => g.id === autoId);
+    if (found) startGame(found);
+  }, [location.state, startGame]);
 
   const handleComplete = useCallback(
     (metrics, failedSurvival = false) => {
-      if (!activeGame) return;
+      if (!activeGame || submittedRunRef.current) return;
+      submittedRunRef.current = true;
+
       const finalScore =
         activeGame.id === 'combo-mode'
-          ? comboScore
+          ? comboScoreRef.current
           : Math.round(metrics.wpm * (metrics.accuracy / 100) * 10);
 
+      const sessionId = `game_${activeGame.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       const run = {
-        id: `game_${Date.now()}`,
+        id: sessionId,
         gameId: activeGame.id,
         title: activeGame.title,
         score: finalScore,
         wpm: metrics.wpm,
         accuracy: metrics.accuracy,
-        maxCombo,
+        maxCombo: maxComboRef.current,
         errors: metrics.incorrectKeystrokes,
         failedSurvival,
         durationSeconds: Math.round(metrics.elapsedSeconds),
         timestamp: new Date().toISOString(),
       };
 
-      setGameResult(run);
+      const newBadges = predictNewBadgesInMemory({
+        sessions,
+        lessonsProgress,
+        stageProgress,
+        stageAttempts,
+        keyboardStats,
+        longestStreak: streaks.longestStreak,
+        flags: profile.flags || {},
+        unlockedAchievements: achievementsState?.unlocked || {},
+      });
+
+      const modeBest = computeModePersonalBest({
+        sessions,
+        context: 'play',
+        subType: 'game',
+      });
+      const isPersonalBest = modeBest.bestWpm > 0 && metrics.wpm > modeBest.bestWpm;
+
+      const payload = buildResultPayload({
+        context: 'play',
+        subType: 'game',
+        sessionId,
+        sourceId: activeGame.id,
+        badgeLabel: `${activeGame.subtitle} • Game`,
+        title: activeGame.title,
+        subtitle: failedSurvival ? 'Out of Lives' : 'Challenge Complete',
+        metrics,
+        explicitScore: finalScore,
+        explicitPassed: !failedSurvival,
+        previousWpm: modeBest.bestWpm || null,
+        previousAccuracy: modeBest.bestAccuracy || null,
+        deltaLabel: modeBest.bestWpm ? `vs ${modeBest.modeLabel} ${modeBest.bestWpm}` : '',
+        isPersonalBest,
+        xpType: metrics.totalKeystrokes > 0 ? 'game' : null,
+        xpId: sessionId,
+        xpProfile: profile,
+        newBadges,
+        timingSummary: metrics.timingSummary,
+        sessionMistakes: sessionMistakesRef.current,
+        extraStats: { label: `Max Combo: ${maxComboRef.current}` },
+        primaryAction: {
+          label: 'New Run',
+          to: '/games',
+          state: { autoGameId: activeGame.id, nonce: Date.now() },
+          disabled: false,
+        },
+        retryAction: {
+          label: 'Play Again',
+          to: '/games',
+          state: { autoGameId: activeGame.id, nonce: Date.now() },
+          replace: true,
+        },
+        backAction: {
+          label: 'All Games',
+          to: '/games',
+        },
+      });
+
+      saveLastResult(payload);
+
       if (metrics.totalKeystrokes > 0) {
-        recordGameResult(run);
+        scheduleDeferredTask(sessionId, (isSyncFlush) => {
+          const persistWork = () => recordGameResult(run);
+          if (isSyncFlush) {
+            persistWork();
+          } else {
+            startTransition(persistWork);
+          }
+        });
       }
+
+      navigatingToResultRef.current = true;
+      setActiveGame(null);
+      setIsFocusMode(false);
+      navigate('/play/result', { state: payload });
     },
-    [activeGame, comboScore, maxCombo, recordGameResult]
+    [
+      activeGame,
+      sessions,
+      lessonsProgress,
+      stageProgress,
+      stageAttempts,
+      keyboardStats,
+      streaks.longestStreak,
+      profile,
+      achievementsState,
+      summary.avgWpm,
+      summary.avgAccuracy,
+      recordGameResult,
+      setIsFocusMode,
+      navigate,
+    ]
   );
 
   const handleKeyAttempt = useCallback(
-    ({ isCorrect }) => {
+    ({ expectedChar, typedChar, isCorrect, position, word }) => {
+      soundManager.playKey(isCorrect, soundSettings);
       if (isCorrect) {
-        setCombo((prev) => {
-          const next = prev + 1;
-          setMaxCombo((m) => Math.max(m, next));
-          const mult = Math.min(5, 1 + Math.floor(next / 10));
-          setComboScore((s) => s + 10 * mult);
-          return next;
-        });
+        const nextCombo = comboRef.current + 1;
+        comboRef.current = nextCombo;
+        maxComboRef.current = Math.max(maxComboRef.current, nextCombo);
+        const mult = Math.min(5, 1 + Math.floor(nextCombo / 10));
+        comboScoreRef.current += 10 * mult;
+        setCombo(nextCombo);
+        setMaxCombo(maxComboRef.current);
+        setComboScore(comboScoreRef.current);
       } else {
+        comboRef.current = 0;
         setCombo(0);
-        setErrorsInRun((prev) => {
-          const next = prev + 1;
-          if (activeGame?.maxErrors && next >= activeGame.maxErrors && !survivalEndedRef.current) {
-            survivalEndedRef.current = true;
-          }
-          return next;
-        });
+        setErrorsInRun((prev) => prev + 1);
+        if (sessionMistakesRef.current.length < 30) {
+          sessionMistakesRef.current.push({
+            expected: expectedChar,
+            typed: typedChar,
+            position,
+            word,
+            sourceId: activeGame?.id || 'game',
+            timestamp: new Date().toISOString(),
+          });
+        }
       }
     },
-    [activeGame]
+    [soundSettings, activeGame]
   );
 
   const engine = useTypingEngine({
@@ -77,77 +246,56 @@ export function GamesPage() {
     modeSeconds: activeGame?.durationSeconds || 0,
     onComplete: (m) => handleComplete(m, false),
     onKeyAttempt: handleKeyAttempt,
+    stopOnError: Boolean(settings.stopOnError),
   });
 
-  // Trigger survival failure if error limit reached
-  if (
-    activeGame?.maxErrors &&
-    errorsInRun >= activeGame.maxErrors &&
-    engine.status === 'running' &&
-    !gameResult
-  ) {
-    handleComplete(engine.liveMetrics, true);
-  }
-
-  const startGame = (game) => {
-    survivalEndedRef.current = false;
-    setActiveGame(game);
-    setPassage(getPassageForGame(game.id));
-    setCombo(0);
-    setMaxCombo(0);
-    setComboScore(0);
-    setErrorsInRun(0);
-    setGameResult(null);
-  };
+  // Trigger survival failure cleanly inside an effect instead of render
+  useEffect(() => {
+    if (
+      activeGame?.maxErrors &&
+      errorsInRun >= activeGame.maxErrors &&
+      engine.status === 'running' &&
+      !submittedRunRef.current
+    ) {
+      handleComplete(engine.liveMetrics, true);
+    }
+  }, [activeGame, errorsInRun, engine.status, engine.liveMetrics, handleComplete]);
 
   const retryGame = () => {
     if (!activeGame) return;
-    survivalEndedRef.current = false;
-    setPassage(getPassageForGame(activeGame.id));
-    setCombo(0);
-    setMaxCombo(0);
-    setComboScore(0);
-    setErrorsInRun(0);
-    setGameResult(null);
+    startGame(activeGame);
     engine.reset();
   };
 
   if (activeGame) {
     const multiplier = Math.min(5, 1 + Math.floor(combo / 10));
-    return (
-      <div className="space-y-5 max-w-4xl mx-auto">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => setActiveGame(null)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer"
+    const displayTime =
+      engine.remainingSeconds !== null
+        ? formatDuration(engine.remainingSeconds)
+        : formatDuration(engine.elapsedSeconds);
+    const progressPct = passage.length
+      ? Math.round((engine.typedText.length / passage.length) * 100)
+      : 0;
+    const nextChar = passage[engine.typedText.length] || null;
+
+    const statsRow = (
+      <div className="space-y-1.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div
+            className="rounded-xl border px-3 py-1.5 flex items-center justify-between"
             style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
           >
-            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            All Games
-          </button>
-
-          <button
-            type="button"
-            onClick={retryGame}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer"
-            style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
-          >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            Restart
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="rounded-xl border px-4 py-3" style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}>
-            <div className="text-[11px] font-semibold uppercase" style={{ color: 'var(--kp-text-soft)' }}>WPM</div>
-            <div className="text-xl font-extrabold font-mono-typing">{engine.liveMetrics.wpm}</div>
+            <span className="text-[11px] font-bold uppercase" style={{ color: 'var(--kp-text-soft)' }}>WPM</span>
+            <span className="text-base sm:text-lg font-extrabold font-mono-typing">{engine.liveMetrics.wpm}</span>
           </div>
-          <div className="rounded-xl border px-4 py-3" style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}>
-            <div className="text-[11px] font-semibold uppercase" style={{ color: 'var(--kp-text-soft)' }}>
+          <div
+            className="rounded-xl border px-3 py-1.5 flex items-center justify-between"
+            style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
+          >
+            <span className="text-[11px] font-bold uppercase" style={{ color: 'var(--kp-text-soft)' }}>
               {activeGame.id === 'combo-mode' ? 'Combo' : 'Accuracy'}
-            </div>
-            <div className="text-xl font-extrabold font-mono-typing flex items-center gap-1">
+            </span>
+            <span className="text-base sm:text-lg font-extrabold font-mono-typing inline-flex items-center gap-1">
               {activeGame.id === 'combo-mode' ? (
                 <>
                   <Flame className="w-4 h-4 text-pink-500" aria-hidden="true" />
@@ -156,88 +304,92 @@ export function GamesPage() {
               ) : (
                 `${engine.liveMetrics.accuracy}%`
               )}
-            </div>
+            </span>
           </div>
-          <div className="rounded-xl border px-4 py-3" style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}>
-            <div className="text-[11px] font-semibold uppercase" style={{ color: 'var(--kp-text-soft)' }}>
-              {activeGame.maxErrors ? 'Errors Left' : 'Timer'}
-            </div>
-            <div className="text-xl font-extrabold font-mono-typing">
-              {activeGame.maxErrors
-                ? Math.max(0, activeGame.maxErrors - errorsInRun)
-                : engine.remainingSeconds !== null
-                ? formatDuration(engine.remainingSeconds)
-                : formatDuration(engine.elapsedSeconds)}
-            </div>
+          <div
+            className="rounded-xl border px-3 py-1.5 flex items-center justify-between"
+            style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
+          >
+            <span className="text-[11px] font-bold uppercase" style={{ color: 'var(--kp-text-soft)' }}>
+              {activeGame.maxErrors ? 'Lives' : 'Best Combo'}
+            </span>
+            <span className="text-base sm:text-lg font-extrabold font-mono-typing">
+              {activeGame.maxErrors ? Math.max(0, activeGame.maxErrors - errorsInRun) : maxCombo}
+            </span>
           </div>
-          <div className="rounded-xl border px-4 py-3" style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}>
-            <div className="text-[11px] font-semibold uppercase" style={{ color: 'var(--kp-text-soft)' }}>
-              {activeGame.id === 'combo-mode' ? 'Combo Score' : 'Mode'}
-            </div>
-            <div className="text-xl font-extrabold font-mono-typing">
-              {activeGame.id === 'combo-mode' ? comboScore : activeGame.subtitle}
-            </div>
+          <div
+            className="rounded-xl border px-3 py-1.5 flex items-center justify-between"
+            style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
+          >
+            <span className="text-[11px] font-bold uppercase" style={{ color: 'var(--kp-text-soft)' }}>
+              {activeGame.id === 'combo-mode' ? 'Score' : 'Errors'}
+            </span>
+            <span className="text-base sm:text-lg font-extrabold font-mono-typing">
+              {activeGame.id === 'combo-mode' ? comboScore : errorsInRun}
+            </span>
           </div>
         </div>
-
-        {gameResult ? (
-          <div
-            className="rounded-2xl border p-6 space-y-4"
-            style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)', boxShadow: 'var(--kp-shadow)' }}
-          >
-            <h2 className="text-2xl font-extrabold">
-              {gameResult.failedSurvival ? 'Out of Lives!' : `${activeGame.title} Complete!`}
-            </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-              <div className="p-3 rounded-xl border" style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}>
-                <div style={{ color: 'var(--kp-text-soft)' }}>Score</div>
-                <div className="text-xl font-extrabold mt-0.5">{gameResult.score}</div>
-              </div>
-              <div className="p-3 rounded-xl border" style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}>
-                <div style={{ color: 'var(--kp-text-soft)' }}>WPM</div>
-                <div className="text-xl font-extrabold mt-0.5">{gameResult.wpm}</div>
-              </div>
-              <div className="p-3 rounded-xl border" style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}>
-                <div style={{ color: 'var(--kp-text-soft)' }}>Accuracy</div>
-                <div className="text-xl font-extrabold mt-0.5">{gameResult.accuracy}%</div>
-              </div>
-              <div className="p-3 rounded-xl border" style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}>
-                <div style={{ color: 'var(--kp-text-soft)' }}>Max Combo</div>
-                <div className="text-xl font-extrabold mt-0.5">{gameResult.maxCombo}</div>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={retryGame}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
-                style={{ backgroundColor: 'var(--kp-accent)', color: 'var(--kp-accent-contrast)' }}
-              >
-                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                Play Again
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveGame(null)}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer"
-                style={{ borderColor: 'var(--kp-border)', color: 'var(--kp-text-muted)' }}
-              >
-                Back to Games
-              </button>
-            </div>
-          </div>
-        ) : (
-          <TypingArea
-            passage={{ id: activeGame.id, category: activeGame.title, title: activeGame.subtitle, text: passage }}
-            typedText={engine.typedText}
-            status={engine.status}
-            onKeyDown={engine.handleKeyDown}
-            onCharacterInput={engine.processCharacter}
-            onBackspaceInput={engine.processBackspace}
-            onResume={engine.resume}
-          />
-        )}
+        <progress
+          className="kp-progress"
+          value={progressPct}
+          max={100}
+          aria-valuenow={progressPct}
+          aria-label="Game passage progress"
+        />
       </div>
+    );
+
+    const bottomDock = (
+      <div className="space-y-1.5">
+        <VirtualKeyboard
+          nextChar={nextChar}
+          showFingerColors={settings.showFingerHints}
+          respectDisplaySetting
+          compact
+          showMergedFingerGuide
+        />
+        <div className="hidden lg:block">
+          <HanaPanelCompact
+            expression={combo >= 20 ? 'celebrate' : engine.status === 'running' ? 'focused' : 'idle'}
+            message={
+              combo >= 20
+                ? `Unstoppable ${combo}x combo! Keep that clean flow going!`
+                : activeGame.description
+            }
+          />
+        </div>
+      </div>
+    );
+
+    return (
+      <PracticeLayout
+        title={activeGame.title}
+        badgeLabel={activeGame.subtitle}
+        timerText={displayTime}
+        progressPct={progressPct}
+        status={engine.status}
+        onExit={() => {
+          engine.reset();
+          setActiveGame(null);
+          setIsFocusMode(false);
+        }}
+        onPause={engine.pause}
+        onResume={engine.resume}
+        onRestart={retryGame}
+        statsRow={statsRow}
+        bottomDock={bottomDock}
+      >
+        <TypingArea
+          compact
+          passage={{ id: activeGame.id, category: activeGame.title, title: activeGame.subtitle, text: passage }}
+          typedText={engine.typedText}
+          status={engine.status}
+          onKeyDown={engine.handleKeyDown}
+          onCharacterInput={engine.processCharacter}
+          onBackspaceInput={engine.processBackspace}
+          onResume={engine.resume}
+        />
+      </PracticeLayout>
     );
   }
 
@@ -272,7 +424,7 @@ export function GamesPage() {
             <button
               type="button"
               onClick={() => startGame(game)}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer w-fit"
+              className="min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer w-fit"
               style={{ backgroundColor: 'var(--kp-accent)', color: 'var(--kp-accent-contrast)' }}
             >
               <Play className="w-3.5 h-3.5" aria-hidden="true" />

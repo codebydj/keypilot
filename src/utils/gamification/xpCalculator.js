@@ -18,6 +18,7 @@ export const XP_REWARDS = {
 export function computeActivityXP({
   type,
   id,
+  sessionId = null,
   passed = true,
   stars = 0,
   improved = false,
@@ -43,7 +44,7 @@ export function computeActivityXP({
     if (improved) {
       return {
         xpAmount: XP_REWARDS.LESSON_REPLAY_IMPROVEMENT,
-        sourceKey: `lesson_pb_${id}_${Date.now()}`,
+        sourceKey: `lesson_pb_${id}_${sessionId || Date.now()}`,
         reason: `New personal best on Lesson ${id}`,
       };
     }
@@ -64,7 +65,7 @@ export function computeActivityXP({
     if (improved) {
       return {
         xpAmount: XP_REWARDS.STAGE_REPLAY_IMPROVEMENT,
-        sourceKey: `stage_pb_${id}_${Date.now()}`,
+        sourceKey: `stage_pb_${id}_${sessionId || Date.now()}`,
         reason: `Improved score on ${id}`,
       };
     }

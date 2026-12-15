@@ -1,19 +1,22 @@
 import { useEffect, useRef } from 'react';
 import { useTheme } from '../../context/ThemeContext';
-import { useVisualEffects } from '../../hooks/useVisualEffects';
+import { useMotion } from '../../hooks/useMotion';
 
 export function AmbientEffects() {
   const { theme } = useTheme();
-  const { effectiveLevel } = useVisualEffects();
+  const motion = useMotion();
   const canvasRef = useRef(null);
 
-  const isSakuraMode = theme === 'sakura' || theme === 'anime';
-  const isStarMode = theme === 'space-academy' || theme === 'midnight-neon';
-  const isCyberMode = theme === 'cyber-tokyo';
+  const isPetalMode = theme === 'sakura' || theme === 'anime' || theme === 'meadow-breeze';
+  const isEmberMode = theme === 'shonen-sunrise';
+  const isStarMode = theme === 'space-academy' || theme === 'midnight-neon' || theme === 'magical-star';
+  const isLanternMode = theme === 'moonlit-shrine';
+  const isMoteMode = theme === 'retro-cel';
+  const isCyberMode = theme === 'cyber-tokyo' || theme === 'mecha-neon';
+  const usesCanvas = isPetalMode || isEmberMode || isStarMode || isLanternMode || isMoteMode;
 
   useEffect(() => {
-    if (effectiveLevel === 'off') return undefined;
-    if (!isSakuraMode && !isStarMode) return undefined;
+    if (!motion.allowAmbient || !usesCanvas) return undefined;
 
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
@@ -21,31 +24,30 @@ export function AmbientEffects() {
     if (!ctx) return undefined;
 
     let animId = null;
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
-
-    const handleResize = () => {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    const syncCanvas = () => {
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
-    window.addEventListener('resize', handleResize);
+    syncCanvas();
+    window.addEventListener('resize', syncCanvas);
 
     const styles = getComputedStyle(document.documentElement);
     const petalColor = styles.getPropertyValue('--kp-accent-pink').trim() || 'rgba(244, 114, 182, 0.5)';
     const starColorA = styles.getPropertyValue('--kp-accent').trim() || 'rgba(251, 191, 36, 0.7)';
     const starColorB = styles.getPropertyValue('--kp-accent-blue').trim() || 'rgba(96, 165, 250, 0.7)';
 
-    const maxCount = isSakuraMode
-      ? effectiveLevel === 'reduced'
-        ? 7
-        : 16
-      : effectiveLevel === 'reduced'
-      ? 12
-      : 28;
+    const maxCount = isPetalMode || isEmberMode || isLanternMode ? 16 : isMoteMode ? 14 : 26;
 
     const particles = Array.from({ length: maxCount }, () => {
-      if (isSakuraMode) {
+      if (isPetalMode) {
         return {
+          kind: 'petal',
           x: Math.random() * width,
           y: Math.random() * height,
           r: 3.5 + Math.random() * 4,
@@ -56,7 +58,32 @@ export function AmbientEffects() {
           alpha: 0.22 + Math.random() * 0.25,
         };
       }
+      if (isEmberMode) {
+        return {
+          kind: 'ember',
+          x: Math.random() * width,
+          y: Math.random() * height,
+          r: 1.5 + Math.random() * 2.5,
+          vx: -0.25 + Math.random() * 0.5,
+          vy: -(0.5 + Math.random() * 0.8),
+          alpha: 0.35 + Math.random() * 0.4,
+          color: Math.random() > 0.4 ? starColorA : petalColor,
+        };
+      }
+      if (isLanternMode) {
+        return {
+          kind: 'lantern',
+          x: Math.random() * width,
+          y: Math.random() * height,
+          r: 3 + Math.random() * 4,
+          vx: -0.12 + Math.random() * 0.24,
+          vy: -(0.18 + Math.random() * 0.28),
+          phase: Math.random() * Math.PI * 2,
+          color: starColorA,
+        };
+      }
       return {
+        kind: 'star',
         x: Math.random() * width,
         y: Math.random() * height,
         r: 1 + Math.random() * 1.8,
@@ -74,8 +101,8 @@ export function AmbientEffects() {
 
       ctx.clearRect(0, 0, width, height);
 
-      if (isSakuraMode) {
-        for (const p of particles) {
+      for (const p of particles) {
+        if (p.kind === 'petal') {
           p.x += p.vx + Math.sin(p.y * 0.012) * 0.25;
           p.y += p.vy;
           p.rot += p.vRot;
@@ -95,16 +122,28 @@ export function AmbientEffects() {
           ctx.ellipse(0, 0, p.r, p.r * 0.55, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
-        }
-      } else if (isStarMode) {
-        for (const s of particles) {
-          s.phase += s.speed;
-          const alpha = 0.2 + ((Math.sin(s.phase) + 1) / 2) * 0.55;
+        } else if (p.kind === 'ember' || p.kind === 'lantern') {
+          p.x += p.vx + Math.sin(p.y * 0.01) * 0.18;
+          p.y += p.vy;
+          if (p.y < -16) {
+            p.y = height + 12;
+            p.x = Math.random() * width;
+          }
+          ctx.save();
+          ctx.globalAlpha = p.kind === 'lantern' ? 0.32 + Math.sin((p.phase += 0.02)) * 0.14 : p.alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else {
+          p.phase += p.speed;
+          const alpha = 0.2 + ((Math.sin(p.phase) + 1) / 2) * 0.55;
           ctx.save();
           ctx.globalAlpha = alpha;
-          ctx.fillStyle = s.color;
+          ctx.fillStyle = p.color;
           ctx.beginPath();
-          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
         }
@@ -130,18 +169,18 @@ export function AmbientEffects() {
     }
 
     return () => {
-      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('resize', syncCanvas);
       document.removeEventListener('visibilitychange', handleVisibility);
       if (animId) cancelAnimationFrame(animId);
       ctx.clearRect(0, 0, width, height);
     };
-  }, [effectiveLevel, isSakuraMode, isStarMode, theme]);
+  }, [motion.allowAmbient, usesCanvas, isPetalMode, isEmberMode, isLanternMode, isMoteMode, theme]);
 
-  if (effectiveLevel === 'off') return null;
+  if (!motion.allowAmbient) return null;
 
   return (
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-      {(isSakuraMode || isStarMode) && (
+      {usesCanvas && (
         <canvas ref={canvasRef} className="w-full h-full block" />
       )}
       {isCyberMode && (

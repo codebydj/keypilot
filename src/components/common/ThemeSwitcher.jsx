@@ -1,5 +1,20 @@
 import { useState, useRef, useEffect } from 'react';
-import { Sun, Moon, Sparkles, Monitor, Cherry, Zap, Cpu, Rocket, Check, ChevronDown } from 'lucide-react';
+import {
+  Sun,
+  Moon,
+  Sparkles,
+  Monitor,
+  Cherry,
+  Zap,
+  Cpu,
+  Rocket,
+  Flame,
+  Stars,
+  Leaf,
+  Film,
+  Check,
+  ChevronDown,
+} from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 
 const ICONS = {
@@ -10,6 +25,12 @@ const ICONS = {
   'midnight-neon': Zap,
   'cyber-tokyo': Cpu,
   'space-academy': Rocket,
+  'shonen-sunrise': Flame,
+  'magical-star': Stars,
+  'mecha-neon': Cpu,
+  'moonlit-shrine': Moon,
+  'meadow-breeze': Leaf,
+  'retro-cel': Film,
   system: Monitor,
 };
 

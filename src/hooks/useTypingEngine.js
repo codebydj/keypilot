@@ -1,5 +1,14 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { calculateTypingMetrics } from '../utils/typingMetrics';
+import { applySequenceToState } from '../utils/typingStep';
+import { recordTimingSessionStats } from '../utils/storage';
+import { scheduleDeferredTask } from '../utils/deferredPersistence';
+import {
+  createTimingAccumulator,
+  finalizeSessionTimingSummary,
+  isLeadingIndentPosition,
+  recordTimingSampleInAccumulator,
+} from '../utils/timingMetrics';
 import { effectsBus } from '../components/effects/effectsBus';
 
 const COMBO_MILESTONES = new Set([10, 25, 50, 100]);
@@ -20,6 +29,7 @@ export function useTypingEngine({
   codeMode = false,
   tabSize = 2,
   autoIndent = true,
+  stopOnError = false,
 }) {
   const [status, setStatus] = useState('idle'); // 'idle' | 'running' | 'paused' | 'completed'
   const [typedText, setTypedText] = useState('');
@@ -32,8 +42,17 @@ export function useTypingEngine({
   const completedRef = useRef(false);
   const usedBackspaceRef = useRef(false);
   const comboRef = useRef(0);
+  const timingAccumulatorRef = useRef(createTimingAccumulator());
+  const runSeqRef = useRef(1);
+  const lastKeystrokeTsRef = useRef(null);
+  const lastExpectedCharRef = useRef(null);
   const onCompleteRef = useRef(onComplete);
   const onKeyAttemptRef = useRef(onKeyAttempt);
+  const stopOnErrorRef = useRef(Boolean(stopOnError));
+
+  useEffect(() => {
+    stopOnErrorRef.current = Boolean(stopOnError);
+  }, [stopOnError]);
 
   useEffect(() => {
     onCompleteRef.current = onComplete;
@@ -60,6 +79,14 @@ export function useTypingEngine({
         elapsedSeconds: Math.max(0.5, finalElapsedSeconds),
       });
 
+      const timingSummary = finalizeSessionTimingSummary(timingAccumulatorRef.current);
+      if (finalCorrectKeys + finalIncorrectKeys > 0) {
+        const timingTaskId = `timing_${runSeqRef.current}`;
+        scheduleDeferredTask(timingTaskId, () => {
+          recordTimingSessionStats(timingSummary);
+        });
+      }
+
       if (onCompleteRef.current) {
         onCompleteRef.current({
           ...metrics,
@@ -69,6 +96,8 @@ export function useTypingEngine({
           completedPassage: finalTyped.length >= passageText.length,
           usedBackspace: usedBackspaceRef.current,
           typedSecretCallsign: finalTyped.toLowerCase().includes('keypilot'),
+          codeMetrics: timingSummary.codeMetrics,
+          timingSummary,
         });
       }
     },
@@ -81,6 +110,10 @@ export function useTypingEngine({
     completedRef.current = false;
     usedBackspaceRef.current = false;
     comboRef.current = 0;
+    runSeqRef.current += 1;
+    timingAccumulatorRef.current = createTimingAccumulator();
+    lastKeystrokeTsRef.current = null;
+    lastExpectedCharRef.current = null;
     setStatus('idle');
     setTypedText('');
     setCorrectKeystrokes(0);
@@ -99,6 +132,7 @@ export function useTypingEngine({
       accumulatedMsRef.current += performance.now() - lastStartMsRef.current;
       lastStartMsRef.current = null;
     }
+    lastKeystrokeTsRef.current = null;
     setElapsedSeconds(accumulatedMsRef.current / 1000);
     setStatus('paused');
   }, [status]);
@@ -106,6 +140,7 @@ export function useTypingEngine({
   const resume = useCallback(() => {
     if (status !== 'paused') return;
     lastStartMsRef.current = performance.now();
+    lastKeystrokeTsRef.current = null;
     setStatus('running');
   }, [status]);
 
@@ -157,26 +192,57 @@ export function useTypingEngine({
           1000;
       }
 
-      let nextTyped = typedText;
-      let nextCorrectKeys = correctKeystrokes;
-      let nextIncorrectKeys = incorrectKeystrokes;
+      const keyTs = performance.now();
+      const firstCharLatency =
+        lastKeystrokeTsRef.current !== null ? keyTs - lastKeystrokeTsRef.current : null;
 
-      for (let i = 0; i < seq.length; i++) {
-        if (nextTyped.length >= passageText.length) break;
-        const char = seq[i];
-        const pos = nextTyped.length;
-        const expected = passageText[pos];
-        const isCorrect = char === expected;
+      const stepRes = applySequenceToState({
+        seq,
+        passageText,
+        typedText,
+        correctKeystrokes,
+        incorrectKeystrokes,
+        stopOnError: stopOnErrorRef.current,
+      });
+
+      const nextTyped = stepRes.nextTyped;
+      const nextCorrectKeys = stepRes.nextCorrectKeys;
+      const nextIncorrectKeys = stepRes.nextIncorrectKeys;
+
+      for (const ev of stepRes.events) {
+        const { seqIndex: i, expected, typedChar: char, isCorrect, position: pos } = ev;
+
+        if (i === 0) {
+          recordTimingSampleInAccumulator(timingAccumulatorRef.current, {
+            expectedChar: expected,
+            isCorrect,
+            latencyMs: firstCharLatency,
+            prevChar: lastExpectedCharRef.current,
+            isIndentPos: isLeadingIndentPosition(passageText, pos),
+          });
+          lastExpectedCharRef.current = isCorrect ? expected : stopOnErrorRef.current ? lastExpectedCharRef.current : expected;
+          lastKeystrokeTsRef.current = keyTs;
+        } else {
+          lastExpectedCharRef.current = null;
+          lastKeystrokeTsRef.current = keyTs;
+        }
 
         if (isCorrect) {
           comboRef.current += 1;
+          effectsBus.emit({ type: 'combo-count', combo: comboRef.current });
           if (COMBO_MILESTONES.has(comboRef.current)) {
             effectsBus.emit({ type: 'combo', combo: comboRef.current });
           }
+          if (expected === ' ' || expected === '\n' || stepRes.completed) {
+            effectsBus.emit({ type: 'word-complete' });
+          }
         } else {
           comboRef.current = 0;
+          effectsBus.emit({ type: 'combo-count', combo: 0 });
           effectsBus.emit({ type: 'error' });
         }
+
+        effectsBus.emit({ type: 'key-attempt', expectedChar: expected, isCorrect });
 
         if (onKeyAttemptRef.current) {
           let word = '';
@@ -189,17 +255,13 @@ export function useTypingEngine({
           }
           onKeyAttemptRef.current({ expectedChar: expected, typedChar: char, isCorrect, position: pos, word });
         }
-
-        nextTyped += char;
-        nextCorrectKeys += isCorrect ? 1 : 0;
-        nextIncorrectKeys += isCorrect ? 0 : 1;
       }
 
       setTypedText(nextTyped);
       setCorrectKeystrokes(nextCorrectKeys);
       setIncorrectKeystrokes(nextIncorrectKeys);
 
-      if (nextTyped.length >= passageText.length) {
+      if (stepRes.completed) {
         const finalSecs = Math.max(0.5, currentElapsed);
         setElapsedSeconds(finalSecs);
         finishTest(nextTyped, nextCorrectKeys, nextIncorrectKeys, finalSecs);
@@ -225,6 +287,7 @@ export function useTypingEngine({
     if (status !== 'running' && status !== 'idle') return;
     if (typedText.length === 0) return;
     usedBackspaceRef.current = true;
+    lastExpectedCharRef.current = null;
     setTypedText((prev) => prev.slice(0, -1));
   }, [status, typedText.length]);
 

@@ -1,14 +1,10 @@
 import { CheckCircle2, Lock, Play, RotateCcw } from 'lucide-react';
-
-const DIFFICULTY_STYLES = {
-  BEGINNER: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/25',
-  INTERMEDIATE: 'text-blue-600 dark:text-blue-400 bg-blue-500/10 border-blue-500/25',
-  ADVANCED: 'text-purple-600 dark:text-purple-400 bg-purple-500/10 border-purple-500/25',
-};
+import { resolveLessonDifficultyTier } from '../../utils/lessonPresentation';
+import { DifficultyBadge } from '../curriculum/DifficultyBadge';
 
 export function LessonCard({ lesson, progress, unlocked, onStart }) {
   const isCompleted = Boolean(progress?.completed);
-  const diffStyle = DIFFICULTY_STYLES[lesson.difficulty] || DIFFICULTY_STYLES.BEGINNER;
+  const tier = resolveLessonDifficultyTier(lesson.difficulty);
 
   return (
     <div
@@ -26,9 +22,7 @@ export function LessonCard({ lesson, progress, unlocked, onStart }) {
           <span className="text-xs font-extrabold uppercase tracking-wider" style={{ color: 'var(--kp-text-soft)' }}>
             Level {lesson.level}
           </span>
-          <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${diffStyle}`}>
-            {lesson.difficulty}
-          </span>
+          <DifficultyBadge tier={tier} />
         </div>
 
         <div className="flex items-start justify-between gap-2">

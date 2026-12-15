@@ -1,11 +1,11 @@
 import { NavLink } from 'react-router-dom';
-import { Home, BookOpen, Zap, BarChart3, Menu } from 'lucide-react';
+import { Home, BookOpen, Gamepad2, Settings, Menu } from 'lucide-react';
 
 const TABS = [
   { label: 'Home', path: '/', icon: Home, end: true },
   { label: 'Lessons', path: '/lessons', icon: BookOpen },
-  { label: 'Practice', path: '/quick-test', icon: Zap },
-  { label: 'Stats', path: '/analytics', icon: BarChart3 },
+  { label: 'Games', path: '/games', icon: Gamepad2 },
+  { label: 'Settings', path: '/settings', icon: Settings },
 ];
 
 export function BottomTabBar({ onOpenMore }) {

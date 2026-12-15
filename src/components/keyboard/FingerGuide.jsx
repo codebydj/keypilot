@@ -4,12 +4,69 @@ import { FINGERS, getFingerGuidanceForChar } from '../../data/keyboard/fingerMap
 const LEFT_HAND_ORDER = ['left-pinky', 'left-ring', 'left-middle', 'left-index', 'left-thumb'];
 const RIGHT_HAND_ORDER = ['right-thumb', 'right-index', 'right-middle', 'right-ring', 'right-pinky'];
 
-export function FingerGuide({ nextChar = null, showHints = true }) {
+export function FingerGuide({ nextChar = null, showHints = true, compact = false }) {
   if (!showHints) return null;
 
   const guidance = nextChar ? getFingerGuidanceForChar(nextChar) : null;
   const activeFinger = guidance?.finger || null;
   const activeFingerId = activeFinger?.id || null;
+
+  if (compact) {
+    return (
+      <div
+        className="rounded-xl border px-3 py-1.5 flex items-center justify-between gap-2 text-xs"
+        style={{
+          backgroundColor: 'var(--kp-bg-elevated)',
+          borderColor: 'var(--kp-border)',
+        }}
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <span
+            className="w-2.5 h-2.5 rounded-full shrink-0"
+            style={{ backgroundColor: activeFinger ? activeFinger.color : 'var(--kp-accent)' }}
+            aria-hidden="true"
+          />
+          <span className="font-bold truncate">
+            {guidance ? guidance.instruction : 'Rest fingers on Home Row: A S D F • J K L ;'}
+          </span>
+          {guidance && (
+            <span
+              className="hidden sm:inline shrink-0 font-mono-typing font-semibold"
+              style={{ color: 'var(--kp-text-soft)' }}
+            >
+              • Key: {nextChar === ' ' ? 'Space' : nextChar === '\n' ? 'Enter' : nextChar}
+            </span>
+          )}
+        </div>
+
+        <div className="hidden lg:flex items-center gap-1 shrink-0" aria-hidden="true">
+          {[...LEFT_HAND_ORDER, ...RIGHT_HAND_ORDER].map((id) => {
+            const f = FINGERS[id];
+            const isShiftFinger =
+              (guidance?.shiftKeyId === 'ShiftLeft' && id === 'left-pinky') ||
+              (guidance?.shiftKeyId === 'ShiftRight' && id === 'right-pinky');
+            const highlighted = activeFingerId === id || isShiftFinger;
+            return (
+              <span
+                key={id}
+                className={`w-4 h-4 rounded-full border text-[9px] font-extrabold inline-flex items-center justify-center ${
+                  highlighted ? 'text-white' : ''
+                }`}
+                style={{
+                  backgroundColor: highlighted ? f.color : f.bgTint,
+                  borderColor: f.color,
+                  color: highlighted ? undefined : 'var(--kp-text)',
+                  transform: highlighted ? 'scale(1.15)' : undefined,
+                }}
+              >
+                {f.homeKey === ' ' ? '⎵' : f.homeKey.toUpperCase()}
+              </span>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   const renderHand = (label, ids) => (
     <div className="flex flex-col items-center gap-1">

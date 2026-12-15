@@ -106,7 +106,9 @@ export const FINGERS = {
 export const KEY_TO_FINGER = {
   // Left pinky
   '`': 'left-pinky',
+  '~': 'left-pinky',
   '1': 'left-pinky',
+  '!': 'left-pinky',
   q: 'left-pinky',
   a: 'left-pinky',
   z: 'left-pinky',
@@ -117,19 +119,23 @@ export const KEY_TO_FINGER = {
 
   // Left ring
   '2': 'left-ring',
+  '@': 'left-ring',
   w: 'left-ring',
   s: 'left-ring',
   x: 'left-ring',
 
   // Left middle
   '3': 'left-middle',
+  '#': 'left-middle',
   e: 'left-middle',
   d: 'left-middle',
   c: 'left-middle',
 
   // Left index
   '4': 'left-index',
+  '$': 'left-index',
   '5': 'left-index',
+  '%': 'left-index',
   r: 'left-index',
   t: 'left-index',
   f: 'left-index',
@@ -144,7 +150,9 @@ export const KEY_TO_FINGER = {
 
   // Right index
   '6': 'right-index',
+  '^': 'right-index',
   '7': 'right-index',
+  '&': 'right-index',
   y: 'right-index',
   u: 'right-index',
   h: 'right-index',
@@ -154,27 +162,40 @@ export const KEY_TO_FINGER = {
 
   // Right middle
   '8': 'right-middle',
+  '*': 'right-middle',
   i: 'right-middle',
   k: 'right-middle',
   ',': 'right-middle',
+  '<': 'right-middle',
 
   // Right ring
   '9': 'right-ring',
+  '(': 'right-ring',
   o: 'right-ring',
   l: 'right-ring',
   '.': 'right-ring',
+  '>': 'right-ring',
 
   // Right pinky
   '0': 'right-pinky',
+  ')': 'right-pinky',
   '-': 'right-pinky',
+  _: 'right-pinky',
   '=': 'right-pinky',
+  '+': 'right-pinky',
   p: 'right-pinky',
   '[': 'right-pinky',
+  '{': 'right-pinky',
   ']': 'right-pinky',
+  '}': 'right-pinky',
   '\\': 'right-pinky',
+  '|': 'right-pinky',
   ';': 'right-pinky',
+  ':': 'right-pinky',
   "'": 'right-pinky',
+  '"': 'right-pinky',
   '/': 'right-pinky',
+  '?': 'right-pinky',
   Backspace: 'right-pinky',
   Enter: 'right-pinky',
   ShiftRight: 'right-pinky',
@@ -188,6 +209,29 @@ export function getFingerForKey(baseKey) {
 
 export function getFingerGuidanceForChar(char) {
   if (!char) return null;
+
+  if (char === '\n') {
+    const finger = getFingerForKey('Enter');
+    return {
+      keyObj: { id: 'Enter', key: 'Enter', label: 'Enter', row: 'home' },
+      finger,
+      requiresShift: false,
+      shiftKeyId: null,
+      instruction: `Press Enter with your ${finger.label.toLowerCase()}`,
+    };
+  }
+
+  if (char === '\t') {
+    const finger = getFingerForKey('Tab');
+    return {
+      keyObj: { id: 'Tab', key: 'Tab', label: 'Tab', row: 'top' },
+      finger,
+      requiresShift: false,
+      shiftKeyId: null,
+      instruction: `Press Tab with your ${finger.label.toLowerCase()}`,
+    };
+  }
+
   const match = findKeyForChar(char);
   if (!match) return null;
 
@@ -210,7 +254,7 @@ export function getFingerGuidanceForChar(char) {
       : `Use your ${finger.label.toLowerCase()}`;
 
   if (requiresShift) {
-    instruction = `Hold ${shiftHandLabel} + press "${char}" with your ${finger.label.toLowerCase()}`;
+    instruction = `Hold ${shiftHandLabel} + press "${char}" (${keyObj.label}) with your ${finger.label.toLowerCase()}`;
   }
 
   return {
@@ -218,6 +262,27 @@ export function getFingerGuidanceForChar(char) {
     finger,
     requiresShift,
     shiftKeyId,
+    shiftHandLabel: requiresShift ? shiftHandLabel : null,
     instruction,
+  };
+}
+
+export function getSymbolComboGuide(symbol) {
+  if (!symbol || typeof symbol !== 'string') return null;
+  const chars = symbol.split('');
+  const primary = chars[0];
+  const g = getFingerGuidanceForChar(primary);
+  if (!g) return null;
+  const combo = g.requiresShift
+    ? `${g.shiftHandLabel} + ${g.keyObj.label}`
+    : g.keyObj.label;
+  return {
+    symbol,
+    combo,
+    requiresShift: g.requiresShift,
+    shiftHandLabel: g.shiftHandLabel,
+    fingerLabel: g.finger.shortLabel,
+    fingerColor: g.finger.color,
+    instruction: g.instruction,
   };
 }

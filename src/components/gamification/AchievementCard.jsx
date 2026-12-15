@@ -4,18 +4,25 @@ import { RARITY_CONFIG } from '../../data/achievements/badges';
 export function AchievementCard({ badge, onSelect }) {
   const isSecretLocked = badge.hidden && !badge.unlocked;
   const rarity = RARITY_CONFIG[badge.rarity] || RARITY_CONFIG.Common;
+  const isHighTier = badge.rarity === 'Legendary' || badge.rarity === 'Mythic';
 
   return (
     <button
       type="button"
       onClick={() => onSelect(badge)}
-      className={`text-left rounded-2xl border p-4 flex flex-col justify-between gap-3 transition-all cursor-pointer ${
+      className={`text-left rounded-2xl p-4 flex flex-col justify-between gap-3 transition-all cursor-pointer ${
         badge.unlocked ? 'hover:scale-[1.01]' : 'opacity-80'
-      }`}
+      } ${isHighTier ? 'border-2' : 'border'}`}
       style={{
-        backgroundColor: 'var(--kp-bg-elevated)',
+        background:
+          badge.unlocked && badge.rarity === 'Mythic'
+            ? 'var(--kp-hero-gradient)'
+            : 'var(--kp-bg-elevated)',
         borderColor: badge.unlocked ? rarity.color : 'var(--kp-border)',
-        boxShadow: 'var(--kp-shadow)',
+        boxShadow:
+          badge.unlocked && isHighTier
+            ? `0 0 0 1px ${rarity.color}, var(--kp-shadow)`
+            : 'var(--kp-shadow)',
       }}
     >
       <div className="flex items-start justify-between gap-2 w-full">
@@ -30,7 +37,7 @@ export function AchievementCard({ badge, onSelect }) {
           {isSecretLocked ? (
             <HelpCircle className="w-5 h-5" aria-hidden="true" />
           ) : (
-            <Trophy className="w-5 h-5" aria-hidden="true" />
+            <Trophy className={`w-5 h-5 ${badge.unlocked ? 'kp-svg-draw' : ''}`} aria-hidden="true" />
           )}
         </div>
 

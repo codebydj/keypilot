@@ -1,21 +1,27 @@
-import { motion } from 'framer-motion';
 import { getFingerForKey } from '../../data/keyboard/fingerMapping';
-import { getHeatmapTier } from '../../utils/keyboardMetrics';
+import { getHeatmapTier, getLatencyHeatmapTier } from '../../utils/keyboardMetrics';
 
 export function KeyboardKey({
   keyObj,
+  buttonRef = null,
   isTarget = false,
   isShiftTarget = false,
-  isPressed = false,
-  feedback = null,
   showFingerColors = true,
   heatmapMode = false,
+  heatmapType = 'accuracy',
   stat = null,
+  timingStat = null,
+  baselineLatencyMs = 180,
   isSelected = false,
+  compact = false,
   onSelectKey,
 }) {
   const finger = getFingerForKey(keyObj.key);
-  const heatmapTier = heatmapMode ? getHeatmapTier(stat) : null;
+  const heatmapTier = heatmapMode
+    ? heatmapType === 'speed'
+      ? getLatencyHeatmapTier(timingStat, baselineLatencyMs)
+      : getHeatmapTier(stat)
+    : null;
 
   let bg = 'var(--kp-bg-elevated)';
   let borderColor = 'var(--kp-border)';
@@ -32,37 +38,27 @@ export function KeyboardKey({
 
   if (isTarget || isShiftTarget) {
     borderColor = 'var(--kp-accent)';
-    ringStyle = { boxShadow: '0 0 0 2px var(--kp-accent)' };
-  }
-
-  if (feedback === 'correct') {
-    bg = 'rgba(16, 185, 129, 0.28)';
-    borderColor = 'var(--kp-success)';
-  } else if (feedback === 'incorrect') {
-    bg = 'var(--kp-typing-incorrect-bg)';
-    borderColor = 'var(--kp-danger)';
+    ringStyle = { outline: '2px solid var(--kp-accent)', outlineOffset: '1px' };
   }
 
   if (isSelected) {
-    ringStyle = { boxShadow: '0 0 0 2px var(--kp-accent-pink)' };
+    ringStyle = { outline: '2px solid var(--kp-accent-pink)', outlineOffset: '1px' };
   }
 
   const showShiftTop =
     keyObj.shiftChar && !keyObj.isSpecial && keyObj.shiftChar !== keyObj.label;
 
   return (
-    <motion.button
+    <button
+      ref={buttonRef}
       type="button"
       tabIndex={-1}
-      onClick={() => onSelectKey && onSelectKey(keyObj, stat)}
-      animate={{
-        scale: isPressed ? 0.94 : 1,
-        y: isPressed ? 2 : 0,
-      }}
-      transition={{ duration: 0.06 }}
+      onClick={() => onSelectKey && onSelectKey(keyObj, stat, timingStat)}
       style={{
         flex: keyObj.width,
-        height: 'clamp(2.15rem, 3.2vw, 2.7rem)',
+        height: compact
+          ? 'clamp(1.85rem, 4.15dvh, 2.35rem)'
+          : 'clamp(2.15rem, 3.2vw, 2.7rem)',
         backgroundColor: bg,
         borderColor,
         color: textColor,
@@ -70,12 +66,18 @@ export function KeyboardKey({
       }}
       title={
         heatmapMode && !keyObj.isSpecial
-          ? `${keyObj.label}: ${stat ? `${stat.accuracy}% (${stat.total} attempts)` : 'No attempts yet'}`
+          ? heatmapType === 'speed'
+            ? `${keyObj.label}: ${
+                timingStat?.attempts
+                  ? `${timingStat.avgLatencyMs}ms avg • P90 ${timingStat.p90LatencyMs}ms (${timingStat.attempts} attempts)`
+                  : 'No timing data yet'
+              }`
+            : `${keyObj.label}: ${stat ? `${stat.accuracy}% (${stat.total} attempts)` : 'No attempts yet'}`
           : finger
           ? `${keyObj.label} — ${finger.label}`
           : keyObj.label
       }
-      className={`relative min-w-0 rounded-lg border flex flex-col items-center justify-center px-0.5 select-none transition-colors ${
+      className={`kp-vkey relative overflow-hidden min-w-0 rounded-lg border flex flex-col items-center justify-center px-0.5 select-none ${
         onSelectKey ? 'cursor-pointer' : 'cursor-default'
       }`}
     >
@@ -114,6 +116,6 @@ export function KeyboardKey({
           aria-hidden="true"
         />
       )}
-    </motion.button>
+    </button>
   );
 }

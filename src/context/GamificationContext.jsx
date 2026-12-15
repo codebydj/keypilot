@@ -14,11 +14,15 @@ import {
   getSoundSettings,
   saveSoundSettings,
   getMistakeHistory,
-  appendMistakeRecord,
+  appendMistakeRecordsBatch,
   clearMistakeHistory,
   getGameHistory,
   saveGameRun,
+  getMonthlyBadgesState,
+  saveMonthlyBadgesState,
 } from '../utils/storage';
+import { reconcileMonthlyBadges } from '../utils/gamification/monthlyBadgeEngine';
+import { registerPreFlushHook } from '../utils/deferredPersistence';
 import { calculateLevelInfo } from '../utils/gamification/levelCalculator';
 import { computeActivityXP } from '../utils/gamification/xpCalculator';
 import { calculateStreaksFromSessions } from '../utils/gamification/streakCalculator';
@@ -44,6 +48,7 @@ export function GamificationProvider({ children }) {
     stageProgress,
     stageAttempts,
     keyboardStats,
+    adaptiveProgress,
     settings,
   } = useApp();
 
@@ -73,6 +78,7 @@ export function GamificationProvider({ children }) {
   const [soundSettings, setSoundSettingsState] = useState(() => getSoundSettings());
   const [mistakeHistory, setMistakeHistory] = useState(() => getMistakeHistory());
   const [gameHistory, setGameHistory] = useState(() => getGameHistory());
+  const [monthlyBadgesState, setMonthlyBadgesState] = useState(() => getMonthlyBadgesState());
   const [toasts, setToasts] = useState([]);
   const [companionMood, setCompanionMood] = useState({
     mood: 'welcome',
@@ -80,6 +86,18 @@ export function GamificationProvider({ children }) {
   });
 
   const processedSessionIdRef = useRef(null);
+  const pendingMistakesRef = useRef([]);
+
+  const flushPendingMistakesSync = useCallback(() => {
+    const batch = pendingMistakesRef.current;
+    if (batch.length === 0) return;
+    pendingMistakesRef.current = [];
+    setMistakeHistory(appendMistakeRecordsBatch(batch));
+  }, []);
+
+  useEffect(() => {
+    return registerPreFlushHook(flushPendingMistakesSync);
+  }, [flushPendingMistakesSync]);
 
   const pushToast = useCallback((toast) => {
     const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -110,10 +128,12 @@ export function GamificationProvider({ children }) {
         keyboardStats,
         longestStreak: streaks.longestStreak,
         flags: profile.flags,
+        gameHistory,
+        adaptiveProgress,
       }),
       level: levelInfo.level,
     }),
-    [sessions, lessonsProgress, stageProgress, stageAttempts, keyboardStats, streaks.longestStreak, profile.flags, levelInfo.level]
+    [sessions, lessonsProgress, stageProgress, stageAttempts, keyboardStats, streaks.longestStreak, profile.flags, gameHistory, adaptiveProgress, levelInfo.level]
   );
 
   const unlockedRewards = useMemo(
@@ -121,73 +141,92 @@ export function GamificationProvider({ children }) {
     [achievementContext]
   );
 
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
+  const soundSettingsRef = useRef(soundSettings);
+  soundSettingsRef.current = soundSettings;
+
   const awardDirectXP = useCallback(
     (xpAmount, sourceKey, reason) => {
       if (!xpAmount || xpAmount <= 0 || !sourceKey) return false;
-      let awarded = false;
-      setProfile((prev) => {
-        if (prev.awardedSources?.[sourceKey]) return prev;
-        awarded = true;
-        const oldLevel = calculateLevelInfo(prev.xp).level;
-        const nextXp = prev.xp + xpAmount;
-        const newLevel = calculateLevelInfo(nextXp).level;
-        const nextProfile = {
-          ...prev,
-          xp: nextXp,
-          awardedSources: { ...prev.awardedSources, [sourceKey]: true },
-        };
-        saveGamificationProfile(nextProfile);
+      const cur = profileRef.current;
+      if (cur.awardedSources?.[sourceKey]) return false;
 
-        const tx = {
-          id: `xp_${Date.now()}`,
-          amount: xpAmount,
-          reason,
-          sourceKey,
-          timestamp: new Date().toISOString(),
-        };
-        setXpTransactions(appendXpTransaction(tx));
+      const oldLevel = calculateLevelInfo(cur.xp).level;
+      const nextXp = cur.xp + xpAmount;
+      const newLevel = calculateLevelInfo(nextXp).level;
+      const nextProfile = {
+        ...cur,
+        xp: nextXp,
+        awardedSources: { ...cur.awardedSources, [sourceKey]: true },
+      };
+      profileRef.current = nextProfile;
+      saveGamificationProfile(nextProfile);
+      setProfile(nextProfile);
 
-        if (newLevel > oldLevel) {
-          soundManager.playReward(soundSettings);
-          effectsBus.emit({ type: 'level-up', level: newLevel });
-          pushToast({
-            type: 'level',
-            title: `Level Up! Level ${newLevel}`,
-            description: `You reached ${calculateLevelInfo(nextXp).rank.title}!`,
-          });
-          setCompanionMood({
-            mood: 'celebrating',
-            message: `Incredible! You just reached Level ${newLevel}!`,
-          });
-        }
-        return nextProfile;
-      });
-      return awarded;
+      const tx = {
+        id: `xp_${Date.now()}_${sourceKey}`,
+        amount: xpAmount,
+        reason,
+        sourceKey,
+        timestamp: new Date().toISOString(),
+      };
+      setXpTransactions(appendXpTransaction(tx));
+
+      if (newLevel > oldLevel) {
+        soundManager.playReward(soundSettingsRef.current);
+        effectsBus.emit({ type: 'level-up', level: newLevel });
+        pushToast({
+          type: 'level',
+          title: `Level Up! Level ${newLevel}`,
+          description: `You reached ${calculateLevelInfo(nextXp).rank.title}!`,
+        });
+        setCompanionMood({
+          mood: 'celebrating',
+          message: `Incredible! You just reached Level ${newLevel}!`,
+        });
+      }
+      return true;
     },
-    [soundSettings, pushToast]
+    [pushToast]
   );
 
   const recordActivityOutcome = useCallback(
-    ({ type, id, passed = true, stars = 0, improved = false, bigComeback = false, noBackspace = false, typedSecret = false }) => {
-      // Update special flags for secret & persistence achievements
-      setProfile((prev) => {
-        const nextFlags = { ...(prev.flags || {}) };
+    ({
+      type,
+      id,
+      sessionId = null,
+      passed = true,
+      stars = 0,
+      improved = false,
+      bigComeback = false,
+      noBackspace = false,
+      typedSecret = false,
+    }) => {
+      // Update special flags cleanly
+      const cur = profileRef.current;
+      if (improved || bigComeback || noBackspace || typedSecret) {
+        const nextFlags = { ...(cur.flags || {}) };
         if (improved) nextFlags.beatPersonalBestCount = (nextFlags.beatPersonalBestCount || 0) + 1;
         if (bigComeback) nextFlags.hasBigComeback = true;
         if (noBackspace) nextFlags.hasNoBackspaceSession = true;
         if (typedSecret) nextFlags.typedSecretCallsign = true;
-        const next = { ...prev, flags: nextFlags };
+        const next = { ...cur, flags: nextFlags };
+        profileRef.current = next;
         saveGamificationProfile(next);
-        return next;
-      });
+        setProfile(next);
+      }
+
+      flushPendingMistakesSync();
 
       const reward = computeActivityXP({
         type,
         id,
+        sessionId,
         passed,
         stars,
         improved,
-        awardedSources: profile.awardedSources,
+        awardedSources: profileRef.current.awardedSources,
       });
 
       if (reward) {
@@ -213,7 +252,7 @@ export function GamificationProvider({ children }) {
         });
       }
     },
-    [profile.awardedSources, awardDirectXP, pushToast]
+    [awardDirectXP, pushToast, flushPendingMistakesSync]
   );
 
   // Evaluate achievements whenever context changes
@@ -328,12 +367,15 @@ export function GamificationProvider({ children }) {
   const recordMistake = useCallback(
     (mistake) => {
       if (settings.saveMistakeHistory === false) return;
-      setMistakeHistory(appendMistakeRecord(mistake));
+      if (pendingMistakesRef.current.length < 30) {
+        pendingMistakesRef.current.push(mistake);
+      }
     },
     [settings.saveMistakeHistory]
   );
 
   const clearMistakes = useCallback(() => {
+    pendingMistakesRef.current = [];
     setMistakeHistory(clearMistakeHistory());
   }, []);
 
@@ -369,41 +411,110 @@ export function GamificationProvider({ children }) {
     setSoundSettingsState(getSoundSettings());
     setMistakeHistory(getMistakeHistory());
     setGameHistory(getGameHistory());
+    setMonthlyBadgesState(getMonthlyBadgesState());
   }, []);
 
-  return (
-    <GamificationContext.Provider
-      value={{
-        profile,
-        levelInfo,
-        xpTransactions,
-        achievements: ALL_ACHIEVEMENTS,
-        achievementsState,
-        achievementContext,
-        streaks,
-        dailyMissions,
-        missionHistory: dailyMissionsState.history || [],
-        dailyDateKey: dailyMissionsState.dateKey,
-        claimMission,
-        inventory,
-        unlockedRewards,
-        equippedTitle,
-        equipTitle,
-        soundSettings,
-        updateSoundSettings,
-        mistakeHistory,
-        recordMistake,
-        clearMistakes,
+  const monthlyStatus = useMemo(
+    () =>
+      reconcileMonthlyBadges({
+        storedState: monthlyBadgesState,
+        sessions,
         gameHistory,
-        recordGameResult,
-        recordActivityOutcome,
-        companionMood,
-        setCompanionMood,
-        toasts,
-        dismissToast,
-        refreshGamificationFromStorage,
-      }}
-    >
+      }),
+    [monthlyBadgesState, sessions, gameHistory]
+  );
+
+  useEffect(() => {
+    if (
+      monthlyStatus.newlyUnlocked.length === 0 &&
+      monthlyBadgesState.activeMonthKey === monthlyStatus.monthKey
+    ) {
+      return;
+    }
+    saveMonthlyBadgesState(monthlyStatus.nextState);
+    setMonthlyBadgesState(monthlyStatus.nextState);
+
+    for (const badge of monthlyStatus.newlyUnlocked) {
+      awardDirectXP(
+        badge.xp,
+        `monthly_${monthlyStatus.monthKey}_${badge.id}`,
+        `Monthly Badge: ${badge.name}`
+      );
+      pushToast({
+        type: 'achievement',
+        title: `Monthly Badge: ${badge.name}`,
+        description: `+${badge.xp} XP • ${badge.monthName}`,
+      });
+    }
+  }, [monthlyStatus, monthlyBadgesState.activeMonthKey, awardDirectXP, pushToast]);
+
+  const contextValue = useMemo(
+    () => ({
+      profile,
+      levelInfo,
+      xpTransactions,
+      achievements: ALL_ACHIEVEMENTS,
+      achievementsState,
+      achievementContext,
+      streaks,
+      dailyMissions,
+      missionHistory: dailyMissionsState.history || [],
+      dailyDateKey: dailyMissionsState.dateKey,
+      claimMission,
+      inventory,
+      unlockedRewards,
+      equippedTitle,
+      equipTitle,
+      soundSettings,
+      updateSoundSettings,
+      mistakeHistory,
+      recordMistake,
+      clearMistakes,
+      gameHistory,
+      recordGameResult,
+      monthlyStatus,
+      monthlyBadgesState,
+      recordActivityOutcome,
+      companionMood,
+      setCompanionMood,
+      toasts,
+      dismissToast,
+      refreshGamificationFromStorage,
+    }),
+    [
+      profile,
+      levelInfo,
+      xpTransactions,
+      achievementsState,
+      achievementContext,
+      streaks,
+      dailyMissions,
+      dailyMissionsState.history,
+      dailyMissionsState.dateKey,
+      claimMission,
+      inventory,
+      unlockedRewards,
+      equippedTitle,
+      equipTitle,
+      soundSettings,
+      updateSoundSettings,
+      mistakeHistory,
+      recordMistake,
+      clearMistakes,
+      gameHistory,
+      recordGameResult,
+      monthlyStatus,
+      monthlyBadgesState,
+      recordActivityOutcome,
+      companionMood,
+      toasts,
+      dismissToast,
+      refreshGamificationFromStorage,
+    ]
+  );
+
+  return (
+    <GamificationContext.Provider value={contextValue}>
       {children}
     </GamificationContext.Provider>
   );

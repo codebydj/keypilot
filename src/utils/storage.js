@@ -1,6 +1,13 @@
 import { normalizeKeyForStats } from './keyboardMetrics.js';
 import { computePassageDifficulty } from './passageUtils.js';
 import { idbStore, IDB_COLLECTIONS } from './idbStore.js';
+import {
+  aggregateTimingIntoStore,
+  createEmptyTimingStats,
+  normalizeTimingStatsShape,
+} from './timingMetrics.js';
+import { DEFAULT_ANIMAL_RANK_STATE } from './animalRank.js';
+import { DEFAULT_MONTHLY_BADGES_STATE } from './gamification/monthlyBadgeEngine.js';
 
 export const SESSION_IDB_THRESHOLD = 500;
 export const PASSAGE_IDB_COUNT_THRESHOLD = 15;
@@ -25,6 +32,7 @@ const KEYS = {
   SESSIONS: 'keypilot_sessions',
   KEY_STATS: 'keypilot_key_stats',
   KEYBOARD_STATS: 'keypilot_keyboard_stats',
+  TIMING_STATS: 'keypilot_timing_stats',
   SETTINGS: 'keypilot_settings',
   CUSTOM_PASSAGES: 'keypilot_custom_passages',
   LESSONS_PROGRESS: 'keypilot_lessons_progress',
@@ -41,15 +49,41 @@ const KEYS = {
   SOUND_SETTINGS: 'keypilot_sound_settings',
   MISTAKE_HISTORY: 'keypilot_mistake_history',
   GAME_HISTORY: 'keypilot_game_history',
+  LAST_RESULT: 'keypilot_last_result',
+  QUICK_TEST_INTRO_SEEN: 'keypilot_quick_test_intro_seen',
+  ANIMAL_RANK: 'keypilot_animal_rank',
+  MONTHLY_BADGES: 'keypilot_monthly_badges',
 };
 
 export const DEFAULT_SETTINGS = {
   dailyGoalMinutes: 15,
   dailyGoalSessions: 3,
+  targetWpm: 45,
+  targetAccuracy: 95,
   soundEnabled: false,
   showFingerHints: true,
   showOnScreenKeyboard: 'auto', // 'auto' | 'on' | 'off'
   visualEffects: 'full', // 'full' | 'reduced' | 'off'
+  density: 'auto', // 'auto' | 'compact' | 'comfortable'
+  stopOnError: false,
+  caretStyle: 'underline', // 'underline' | 'block' | 'line'
+  smoothCaret: true,
+  typingTextSize: 26, // px (18..36)
+  blindMode: false,
+  breakReminderEnabled: false,
+  breakReminderMinutes: 20,
+  lastBreakDismissedAt: 0,
+  themeScheduleEnabled: false,
+  themeScheduleDay: 'shonen-sunrise',
+  themeScheduleNight: 'moonlit-shrine',
+  themeScheduleDayStart: '06:00',
+  themeScheduleNightStart: '19:00',
+  sfxCaptions: true,
+  storyMode: false,
+  sidebarCollapsed: false,
+  animalRankAnimations: true,
+  animalRankSound: true,
+  animalRankDisplay: 'detailed', // 'detailed' | 'compact'
   layout: 'QWERTY',
   lastBackupAt: null,
   backupReminderDismissedAt: null,
@@ -172,6 +206,9 @@ export function getSessions() {
 
 export function saveSession(session) {
   const sessions = getSessions();
+  if (session?.id && sessions.some((s) => s?.id === session.id)) {
+    return sessions;
+  }
   const updated = [session, ...sessions];
 
   if (updated.length <= SESSION_IDB_THRESHOLD && !idbMemoryCache.sessionsInIdb) {
@@ -234,6 +271,34 @@ export function getSettings() {
   if (typeof merged.backupReminderEnabled !== 'boolean') {
     merged.backupReminderEnabled = true;
   }
+  if (typeof merged.storyMode !== 'boolean') {
+    merged.storyMode = false;
+  }
+  if (!['auto', 'compact', 'comfortable'].includes(merged.density)) {
+    merged.density = 'auto';
+  }
+  if (!['underline', 'block', 'line'].includes(merged.caretStyle)) {
+    merged.caretStyle = 'underline';
+  }
+  merged.stopOnError = Boolean(merged.stopOnError);
+  merged.smoothCaret = merged.smoothCaret !== false;
+  merged.blindMode = Boolean(merged.blindMode);
+  merged.breakReminderEnabled = Boolean(merged.breakReminderEnabled);
+  merged.targetWpm = Math.max(10, Math.min(200, Number(merged.targetWpm) || 45));
+  merged.targetAccuracy = Math.max(50, Math.min(100, Number(merged.targetAccuracy) || 95));
+  merged.typingTextSize = Math.max(18, Math.min(36, Number(merged.typingTextSize) || 26));
+  merged.breakReminderMinutes = Math.max(5, Math.min(120, Number(merged.breakReminderMinutes) || 20));
+  merged.lastBreakDismissedAt = Number(merged.lastBreakDismissedAt) || 0;
+  merged.themeScheduleEnabled = Boolean(merged.themeScheduleEnabled);
+  merged.themeScheduleDay = typeof merged.themeScheduleDay === 'string' && merged.themeScheduleDay ? merged.themeScheduleDay : 'shonen-sunrise';
+  merged.themeScheduleNight = typeof merged.themeScheduleNight === 'string' && merged.themeScheduleNight ? merged.themeScheduleNight : 'moonlit-shrine';
+  merged.themeScheduleDayStart = typeof merged.themeScheduleDayStart === 'string' ? merged.themeScheduleDayStart : '06:00';
+  merged.themeScheduleNightStart = typeof merged.themeScheduleNightStart === 'string' ? merged.themeScheduleNightStart : '19:00';
+  merged.sfxCaptions = merged.sfxCaptions !== false;
+  merged.sidebarCollapsed = Boolean(merged.sidebarCollapsed);
+  merged.animalRankAnimations = merged.animalRankAnimations !== false;
+  merged.animalRankSound = merged.animalRankSound !== false;
+  merged.animalRankDisplay = merged.animalRankDisplay === 'compact' ? 'compact' : 'detailed';
   return merged;
 }
 
@@ -281,6 +346,38 @@ export function recordKeyboardAttempt(expectedChar, isCorrect) {
     },
   };
 
+  safeWriteJSON(KEYS.KEYBOARD_STATS, nextAll);
+  return nextAll;
+}
+
+export function recordKeyboardAttemptsBatch(batchMap) {
+  if (!batchMap || typeof batchMap !== 'object') return getKeyboardStats();
+  const entries = Object.entries(batchMap);
+  if (entries.length === 0) return getKeyboardStats();
+
+  const all = getKeyboardStats();
+  const nextAll = { ...all };
+  for (const [key, delta] of entries) {
+    if (!delta || !delta.total) continue;
+    const prev = nextAll[key] || {
+      total: 0,
+      correct: 0,
+      incorrect: 0,
+      accuracy: 100,
+      lastPracticedAt: null,
+    };
+    const total = prev.total + delta.total;
+    const correct = prev.correct + delta.correct;
+    const incorrect = prev.incorrect + delta.incorrect;
+    const accuracy = total > 0 ? Math.round((correct / total) * 1000) / 10 : 100;
+    nextAll[key] = {
+      total,
+      correct,
+      incorrect,
+      accuracy,
+      lastPracticedAt: delta.lastPracticedAt || new Date().toISOString(),
+    };
+  }
   safeWriteJSON(KEYS.KEYBOARD_STATS, nextAll);
   return nextAll;
 }
@@ -780,12 +877,20 @@ export function getStageUnlocks() {
   return data && typeof data === 'object' && !Array.isArray(data) ? data : { 'stage-001': true };
 }
 
-export function saveStageAttemptAndProgress(stage, evaluation, metrics) {
+export function saveStageAttemptAndProgress(stage, evaluation, metrics, attemptId = null) {
   const attemptsAll = getStageAttempts();
   const prevAttempts = attemptsAll[stage.id] || [];
+  if (attemptId && prevAttempts.some((a) => a?.attemptId === attemptId)) {
+    return {
+      stageProgress: getStageProgress(),
+      stageAttempts: attemptsAll,
+      stageUnlocks: getStageUnlocks(),
+    };
+  }
   const timestamp = new Date().toISOString();
 
   const attemptEntry = {
+    ...(attemptId ? { attemptId } : {}),
     wpm: metrics.wpm,
     accuracy: metrics.accuracy,
     score: evaluation.score,
@@ -986,6 +1091,15 @@ export function appendMistakeRecord(mistake) {
   return next;
 }
 
+export function appendMistakeRecordsBatch(mistakes) {
+  if (!Array.isArray(mistakes) || mistakes.length === 0) return getMistakeHistory();
+  const list = getMistakeHistory();
+  const reversed = [...mistakes].reverse();
+  const next = [...reversed, ...list].slice(0, 300);
+  safeWriteJSON(KEYS.MISTAKE_HISTORY, next);
+  return next;
+}
+
 export function clearMistakeHistory() {
   safeWriteJSON(KEYS.MISTAKE_HISTORY, []);
   return [];
@@ -1001,6 +1115,122 @@ export function saveGameRun(run) {
   const next = [run, ...list].slice(0, 100);
   safeWriteJSON(KEYS.GAME_HISTORY, next);
   return next;
+}
+
+export function getTimingStats() {
+  const raw = safeReadJSON(KEYS.TIMING_STATS, null);
+  if (!raw) return createEmptyTimingStats();
+  return normalizeTimingStatsShape(raw);
+}
+
+export function recordTimingSessionStats(sessionSummary) {
+  const current = getTimingStats();
+  const next = aggregateTimingIntoStore(current, sessionSummary);
+  safeWriteJSON(KEYS.TIMING_STATS, next);
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new CustomEvent('kp-timing-updated'));
+  }
+  return next;
+}
+
+export function clearTimingStats() {
+  const empty = createEmptyTimingStats();
+  safeRemoveKey(KEYS.TIMING_STATS);
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new CustomEvent('kp-timing-updated'));
+  }
+  return empty;
+}
+
+export function getLastResult() {
+  const raw = safeReadJSON(KEYS.LAST_RESULT, null);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if (raw.payload && typeof raw.payload === 'object' && raw.payload.context) {
+    return raw.payload;
+  }
+  return raw.context ? raw : null;
+}
+
+export function saveLastResult(payload) {
+  if (!payload || typeof payload !== 'object') return null;
+  const wrapped = {
+    schemaVersion: 1,
+    savedAt: new Date().toISOString(),
+    payload,
+  };
+  safeWriteJSON(KEYS.LAST_RESULT, wrapped);
+  return payload;
+}
+
+export function clearLastResult() {
+  safeRemoveKey(KEYS.LAST_RESULT);
+  return null;
+}
+
+export function hasSeenQuickTestIntro(sessions = []) {
+  try {
+    if (localStorage.getItem(KEYS.QUICK_TEST_INTRO_SEEN) === '1') return true;
+  } catch {
+    // Ignore storage errors
+  }
+  if (Array.isArray(sessions) && sessions.some((s) => s?.type === 'quick-test' || !s?.type)) {
+    return true;
+  }
+  return false;
+}
+
+export function markQuickTestIntroSeen() {
+  try {
+    localStorage.setItem(KEYS.QUICK_TEST_INTRO_SEEN, '1');
+  } catch {
+    // Ignore storage errors
+  }
+  return true;
+}
+
+export function getAnimalRankState() {
+  const raw = safeReadJSON(KEYS.ANIMAL_RANK, null);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...DEFAULT_ANIMAL_RANK_STATE };
+  }
+  return {
+    ...DEFAULT_ANIMAL_RANK_STATE,
+    ...raw,
+    history: Array.isArray(raw.history) ? raw.history : [],
+  };
+}
+
+export function saveAnimalRankState(nextState) {
+  const safe = {
+    ...DEFAULT_ANIMAL_RANK_STATE,
+    ...(nextState && typeof nextState === 'object' ? nextState : {}),
+  };
+  safeWriteJSON(KEYS.ANIMAL_RANK, safe);
+  return safe;
+}
+
+export function getMonthlyBadgesState() {
+  const raw = safeReadJSON(KEYS.MONTHLY_BADGES, null);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...DEFAULT_MONTHLY_BADGES_STATE, earnedByMonth: {} };
+  }
+  return {
+    ...DEFAULT_MONTHLY_BADGES_STATE,
+    ...raw,
+    earnedByMonth:
+      raw.earnedByMonth && typeof raw.earnedByMonth === 'object' && !Array.isArray(raw.earnedByMonth)
+        ? raw.earnedByMonth
+        : {},
+  };
+}
+
+export function saveMonthlyBadgesState(nextState) {
+  const safe = {
+    ...DEFAULT_MONTHLY_BADGES_STATE,
+    ...(nextState && typeof nextState === 'object' ? nextState : {}),
+  };
+  safeWriteJSON(KEYS.MONTHLY_BADGES, safe);
+  return safe;
 }
 
 export { KEYS };

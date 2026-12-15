@@ -30,6 +30,13 @@ export function Modal({ isOpen, onClose, title, badge, children, maxWidth = 'max
         e.preventDefault();
         onClose();
       }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          onClose();
+        }
+      }}
       onPointerDown={(e) => {
         const dialog = dialogRef.current;
         if (dialog) pressedOutsideRef.current = isOutside(e, dialog);

@@ -9,6 +9,20 @@
       (function () {
         try {
           var theme = localStorage.getItem('keypilot_theme');
+          var sRaw = localStorage.getItem('keypilot_settings');
+          var sObj = sRaw ? JSON.parse(sRaw) : null;
+          if (sObj && sObj.themeScheduleEnabled) {
+            var now = new Date();
+            var mins = now.getHours() * 60 + now.getMinutes();
+            var pT = function (str, fb) {
+              var m = typeof str === 'string' && str.match(/^(\d{1,2}):(\d{2})$/);
+              return m ? Number(m[1]) * 60 + Number(m[2]) : fb;
+            };
+            var ds = pT(sObj.themeScheduleDayStart, 360);
+            var ns = pT(sObj.themeScheduleNightStart, 1140);
+            var isDay = ds === ns ? true : ds < ns ? (mins >= ds && mins < ns) : (mins >= ds || mins < ns);
+            theme = isDay ? (sObj.themeScheduleDay || 'shonen-sunrise') : (sObj.themeScheduleNight || 'moonlit-shrine');
+          }
           var meta = document.querySelector('meta[name="color-scheme"]');
           var themeColor = document.querySelector('meta[name="theme-color"]');
           var darkThemes = {
@@ -16,11 +30,17 @@
             'midnight-neon': '#060914',
             'cyber-tokyo': '#11081f',
             'space-academy': '#081024',
+            'mecha-neon': '#0b1016',
+            'moonlit-shrine': '#0c0e1d',
           };
           var lightThemes = {
             light: '#f8f7fc',
             anime: '#faf5ff',
             sakura: '#fff7fa',
+            'shonen-sunrise': '#fff9f2',
+            'magical-star': '#f7f3ff',
+            'meadow-breeze': '#f3fbf6',
+            'retro-cel': '#faf3e0',
           };
           if (theme && darkThemes[theme]) {
             meta.content = 'dark';
@@ -33,16 +53,15 @@
           } else {
             meta.content = 'light dark';
           }
+          var dPref = (sObj && sObj.density) || 'auto';
+          document.documentElement.dataset.density =
+            dPref === 'compact' || (dPref !== 'comfortable' && window.innerHeight < 800)
+              ? 'compact'
+              : 'comfortable';
         } catch (e) {}
       })();
     </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
-    />
     <title>KeyPilot — Adaptive Typing Practice Platform</title>
   </head>
   <body>
