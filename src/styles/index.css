@@ -1,0 +1,436 @@
+@import "tailwindcss";
+
+/* Tailwind CSS v4 token layer mapped to dynamic theme variables */
+@theme inline {
+  --color-surface: var(--kp-bg);
+  --color-surface-2: var(--kp-bg-elevated);
+  --color-surface-subtle: var(--kp-bg-subtle);
+  --color-text: var(--kp-text);
+  --color-muted: var(--kp-text-muted);
+  --color-soft: var(--kp-text-soft);
+  --color-primary: var(--kp-accent);
+  --color-accent: var(--kp-accent-pink);
+  --color-info: var(--kp-accent-blue);
+  --color-success: var(--kp-success);
+  --color-danger: var(--kp-danger);
+  --color-warn: var(--kp-warn);
+  --radius-card: var(--kp-radius-card);
+  --radius-control: var(--kp-radius-control);
+}
+
+:root {
+  color-scheme: light dark;
+  font-family: 'Nunito', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+
+  /* Geometry & Depth Tokens */
+  --kp-radius-card: 1.125rem;
+  --kp-radius-control: 0.75rem;
+  --kp-outline-width: 2px;
+  --kp-glow: none;
+  --kp-offset-shadow: 0 4px 0 0 var(--kp-border), var(--kp-shadow);
+
+  /* Light & Dark semantic tokens via light-dark() (System default) */
+  --kp-bg: light-dark(#f8f7fc, #0d0b14);
+  --kp-bg-elevated: light-dark(#ffffff, #161322);
+  --kp-bg-subtle: light-dark(#f1eef9, #1f1a30);
+  --kp-border: light-dark(rgba(109, 89, 178, 0.14), rgba(196, 181, 253, 0.14));
+  --kp-border-strong: light-dark(rgba(109, 89, 178, 0.28), rgba(196, 181, 253, 0.28));
+
+  --kp-text: light-dark(#1a162b, #f4f2ff);
+  --kp-text-muted: light-dark(#5b5475, #b4acd4);
+  --kp-text-soft: light-dark(#6c638c, #9b92bd);
+
+  --kp-accent: light-dark(#7c3aed, #a78bfa);
+  --kp-accent-hover: light-dark(#6d28d9, #c4b5fd);
+  --kp-accent-pink: light-dark(#ec4899, #f472b6);
+  --kp-accent-blue: light-dark(#3b82f6, #60a5fa);
+  --kp-accent-contrast: light-dark(#ffffff, #120e21);
+
+  --kp-success: light-dark(#047857, #34d399);
+  --kp-danger: light-dark(#be123c, #fb7185);
+  --kp-warn: light-dark(#b45309, #fbbf24);
+
+  --kp-typing-correct: light-dark(#047857, #34d399);
+  --kp-typing-incorrect: light-dark(#be123c, #fda4af);
+  --kp-typing-incorrect-bg: light-dark(rgba(225, 29, 72, 0.16), rgba(244, 63, 94, 0.24));
+
+  --kp-hero-gradient: light-dark(
+    linear-gradient(135deg, rgba(244, 114, 182, 0.14) 0%, rgba(167, 139, 250, 0.16) 50%, rgba(96, 165, 250, 0.14) 100%),
+    linear-gradient(135deg, rgba(236, 72, 153, 0.16) 0%, rgba(139, 92, 246, 0.2) 50%, rgba(59, 130, 246, 0.16) 100%)
+  );
+
+  --kp-shadow: light-dark(
+    0 10px 30px -10px rgba(76, 29, 149, 0.1),
+    0 12px 32px -12px rgba(0, 0, 0, 0.55)
+  );
+
+  --kp-scrollbar-track: light-dark(#efeaf9, #181426);
+  --kp-scrollbar-thumb: light-dark(#b8addb, #4c4270);
+
+  accent-color: var(--kp-accent);
+  scrollbar-color: var(--kp-scrollbar-thumb) var(--kp-scrollbar-track);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+/* Signature Anime Theme: soft sakura pink, lavender, periwinkle & sky blue */
+:root[data-theme="anime"] {
+  color-scheme: light;
+  --kp-bg: #faf5ff;
+  --kp-bg-elevated: rgba(255, 255, 255, 0.9);
+  --kp-bg-subtle: #f3e8ff;
+  --kp-border: rgba(217, 70, 239, 0.18);
+  --kp-border-strong: rgba(168, 85, 247, 0.34);
+
+  --kp-text: #24153b;
+  --kp-text-muted: #5d477d;
+  --kp-text-soft: #6f5794;
+
+  --kp-accent: #9333ea;
+  --kp-accent-hover: #7e22ce;
+  --kp-accent-pink: #ec4899;
+  --kp-accent-blue: #38bdf8;
+  --kp-accent-contrast: #ffffff;
+
+  --kp-success: #047857;
+  --kp-danger: #be123c;
+  --kp-warn: #b45309;
+  --kp-typing-correct: #047857;
+  --kp-typing-incorrect: #be123c;
+  --kp-typing-incorrect-bg: rgba(225, 29, 72, 0.14);
+
+  --kp-hero-gradient: linear-gradient(
+    135deg,
+    rgba(249, 168, 212, 0.32) 0%,
+    rgba(196, 181, 253, 0.32) 52%,
+    rgba(147, 197, 253, 0.3) 100%
+  );
+  --kp-shadow: 0 12px 34px -10px rgba(147, 51, 234, 0.16);
+  --kp-glow: 0 0 24px rgba(168, 85, 247, 0.18);
+  --kp-scrollbar-track: #f5ebff;
+  --kp-scrollbar-thumb: #c084fc;
+}
+
+/* Sakura Theme: warm cream & cherry-blossom pinks (WCAG AA compliant) */
+:root[data-theme="sakura"] {
+  color-scheme: light;
+  --kp-bg: #fff7fa;
+  --kp-bg-elevated: rgba(255, 255, 255, 0.94);
+  --kp-bg-subtle: #ffe8f1;
+  --kp-border: rgba(219, 39, 119, 0.18);
+  --kp-border-strong: rgba(190, 24, 93, 0.35);
+
+  --kp-text: #311026;
+  --kp-text-muted: #6b2c52;
+  --kp-text-soft: #87436c;
+
+  --kp-accent: #be185d;
+  --kp-accent-hover: #9d174d;
+  --kp-accent-pink: #f43f5e;
+  --kp-accent-blue: #fb7185;
+  --kp-accent-contrast: #ffffff;
+
+  --kp-success: #047857;
+  --kp-danger: #9f1239;
+  --kp-warn: #b45309;
+  --kp-typing-correct: #047857;
+  --kp-typing-incorrect: #9f1239;
+  --kp-typing-incorrect-bg: rgba(190, 18, 60, 0.16);
+
+  --kp-hero-gradient: linear-gradient(
+    135deg,
+    rgba(251, 113, 133, 0.24) 0%,
+    rgba(244, 114, 182, 0.24) 55%,
+    rgba(253, 186, 116, 0.2) 100%
+  );
+  --kp-shadow: 0 12px 32px -10px rgba(190, 24, 93, 0.16);
+  --kp-glow: 0 0 24px rgba(244, 114, 182, 0.2);
+  --kp-scrollbar-track: #ffeef5;
+  --kp-scrollbar-thumb: #f472b6;
+}
+
+/* Midnight Neon Theme: deep navy canvas with cyan + magenta glow */
+:root[data-theme="midnight-neon"] {
+  color-scheme: dark;
+  --kp-bg: #060914;
+  --kp-bg-elevated: #0e1429;
+  --kp-bg-subtle: #151e3b;
+  --kp-border: rgba(34, 211, 238, 0.2);
+  --kp-border-strong: rgba(34, 211, 238, 0.42);
+
+  --kp-text: #f0f9ff;
+  --kp-text-muted: #b6c9e8;
+  --kp-text-soft: #8aa3cc;
+
+  --kp-accent: #22d3ee;
+  --kp-accent-hover: #67e8f9;
+  --kp-accent-pink: #f472b6;
+  --kp-accent-blue: #38bdf8;
+  --kp-accent-contrast: #04151f;
+
+  --kp-success: #34d399;
+  --kp-danger: #fb7185;
+  --kp-warn: #fbbf24;
+  --kp-typing-correct: #34d399;
+  --kp-typing-incorrect: #fda4af;
+  --kp-typing-incorrect-bg: rgba(251, 113, 133, 0.24);
+
+  --kp-hero-gradient: linear-gradient(
+    135deg,
+    rgba(34, 211, 238, 0.16) 0%,
+    rgba(99, 102, 241, 0.2) 50%,
+    rgba(244, 114, 182, 0.18) 100%
+  );
+  --kp-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.72);
+  --kp-glow: 0 0 24px rgba(34, 211, 238, 0.22);
+  --kp-scrollbar-track: #0b1022;
+  --kp-scrollbar-thumb: #22d3ee;
+}
+
+/* Cyber Tokyo Theme: dark purple with neon pink & yellow highlights */
+:root[data-theme="cyber-tokyo"] {
+  color-scheme: dark;
+  --kp-bg: #11081f;
+  --kp-bg-elevated: #1c1033;
+  --kp-bg-subtle: #281748;
+  --kp-border: rgba(244, 114, 182, 0.24);
+  --kp-border-strong: rgba(250, 204, 21, 0.42);
+
+  --kp-text: #faf5ff;
+  --kp-text-muted: #d8b4fe;
+  --kp-text-soft: #b794f4;
+
+  --kp-accent: #f472b6;
+  --kp-accent-hover: #f9a8d4;
+  --kp-accent-pink: #facc15;
+  --kp-accent-blue: #22d3ee;
+  --kp-accent-contrast: #1b0618;
+
+  --kp-success: #4ade80;
+  --kp-danger: #fb7185;
+  --kp-warn: #facc15;
+  --kp-typing-correct: #4ade80;
+  --kp-typing-incorrect: #fda4af;
+  --kp-typing-incorrect-bg: rgba(251, 113, 133, 0.26);
+
+  --kp-hero-gradient: linear-gradient(
+    135deg,
+    rgba(244, 114, 182, 0.22) 0%,
+    rgba(147, 51, 234, 0.24) 55%,
+    rgba(250, 204, 21, 0.16) 100%
+  );
+  --kp-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.75);
+  --kp-glow: 0 0 24px rgba(244, 114, 182, 0.24);
+  --kp-scrollbar-track: #180c2c;
+  --kp-scrollbar-thumb: #f472b6;
+}
+
+/* Space Academy Theme: deep orbital blue with starlight gold accents */
+:root[data-theme="space-academy"] {
+  color-scheme: dark;
+  --kp-bg: #081024;
+  --kp-bg-elevated: #101c3a;
+  --kp-bg-subtle: #18274d;
+  --kp-border: rgba(251, 191, 36, 0.2);
+  --kp-border-strong: rgba(96, 165, 250, 0.42);
+
+  --kp-text: #f8fafc;
+  --kp-text-muted: #cbd5e1;
+  --kp-text-soft: #94a3b8;
+
+  --kp-accent: #fbbf24;
+  --kp-accent-hover: #fcd34d;
+  --kp-accent-pink: #60a5fa;
+  --kp-accent-blue: #38bdf8;
+  --kp-accent-contrast: #171203;
+
+  --kp-success: #34d399;
+  --kp-danger: #fb7185;
+  --kp-warn: #fbbf24;
+  --kp-typing-correct: #34d399;
+  --kp-typing-incorrect: #fda4af;
+  --kp-typing-incorrect-bg: rgba(251, 113, 133, 0.25);
+
+  --kp-hero-gradient: linear-gradient(
+    135deg,
+    rgba(56, 189, 248, 0.18) 0%,
+    rgba(99, 102, 241, 0.2) 52%,
+    rgba(251, 191, 36, 0.16) 100%
+  );
+  --kp-shadow: 0 14px 36px -12px rgba(2, 6, 23, 0.78);
+  --kp-glow: 0 0 24px rgba(251, 191, 36, 0.2);
+  --kp-scrollbar-track: #0c152e;
+  --kp-scrollbar-thumb: #60a5fa;
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--kp-scrollbar-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--kp-scrollbar-thumb);
+    border-radius: 9999px;
+  }
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background-color: var(--kp-bg);
+  color: var(--kp-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+[data-theme="anime"] body {
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(244, 114, 182, 0.18), transparent 36%),
+    radial-gradient(circle at 88% 14%, rgba(125, 211, 252, 0.2), transparent 38%),
+    radial-gradient(circle at 50% 90%, rgba(192, 132, 252, 0.16), transparent 44%);
+  background-attachment: fixed;
+}
+
+[data-theme="sakura"] body {
+  background-image:
+    radial-gradient(circle at 15% 12%, rgba(251, 113, 133, 0.2), transparent 38%),
+    radial-gradient(circle at 85% 20%, rgba(244, 114, 182, 0.18), transparent 40%),
+    radial-gradient(circle at 50% 88%, rgba(253, 186, 116, 0.16), transparent 45%);
+  background-attachment: fixed;
+}
+
+[data-theme="midnight-neon"] body {
+  background-image:
+    radial-gradient(circle at 14% 12%, rgba(34, 211, 238, 0.14), transparent 36%),
+    radial-gradient(circle at 86% 80%, rgba(244, 114, 182, 0.14), transparent 40%);
+  background-attachment: fixed;
+}
+
+[data-theme="cyber-tokyo"] body {
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.025) 0px,
+      rgba(255, 255, 255, 0.025) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    radial-gradient(circle at 16% 14%, rgba(244, 114, 182, 0.18), transparent 38%),
+    radial-gradient(circle at 84% 82%, rgba(250, 204, 21, 0.1), transparent 42%);
+  background-attachment: fixed;
+}
+
+[data-theme="space-academy"] body {
+  background-image:
+    radial-gradient(circle at 18% 15%, rgba(96, 165, 250, 0.18), transparent 38%),
+    radial-gradient(circle at 82% 20%, rgba(251, 191, 36, 0.12), transparent 36%),
+    radial-gradient(circle at 50% 88%, rgba(56, 189, 248, 0.12), transparent 44%);
+  background-attachment: fixed;
+}
+
+.font-mono-typing {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:focus-visible {
+  outline: 2px solid var(--kp-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+progress.kp-progress {
+  appearance: none;
+  border: 0 solid;
+  overflow: clip;
+  border-radius: 9999px;
+  background: var(--kp-bg-subtle);
+  height: 0.625rem;
+  width: 100%;
+}
+
+progress.kp-progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+progress.kp-progress::-webkit-progress-value {
+  background: linear-gradient(90deg, var(--kp-accent-pink), var(--kp-accent), var(--kp-accent-blue));
+  border-radius: 9999px;
+  transition: inline-size 0.3s ease;
+}
+
+progress.kp-progress::-moz-progress-bar {
+  background: linear-gradient(90deg, var(--kp-accent-pink), var(--kp-accent), var(--kp-accent-blue));
+  border-radius: 9999px;
+  transition: inline-size 0.3s ease;
+}
+
+@media (max-width: 767px) {
+  html {
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+dialog.kp-modal:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  max-width: calc(100dvw - 2rem);
+  max-height: calc(100dvh - 2rem);
+}
+
+dialog.kp-modal::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(10, 8, 20, 0.55);
+  backdrop-filter: blur(4px);
+}
+
+@keyframes kp-caret-blink {
+  0%, 49% {
+    border-bottom-color: var(--kp-accent);
+    background-color: rgba(147, 51, 234, 0.22);
+  }
+  50%, 100% {
+    border-bottom-color: transparent;
+    background-color: rgba(147, 51, 234, 0.1);
+  }
+}
+
+.kp-caret {
+  border-bottom: 3px solid var(--kp-accent);
+  border-radius: 2px;
+  animation: kp-caret-blink 1s steps(1, end) infinite;
+}
+
+@keyframes kp-hana-blink {
+  0%, 92%, 100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+
+.kp-hana-eye-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kp-hana-blink 4.5s ease-in-out infinite;
+}

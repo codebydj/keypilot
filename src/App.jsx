@@ -1,0 +1,86 @@
+import { lazy, Suspense } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { ThemeProvider } from './context/ThemeContext';
+import { AppProvider } from './context/AppContext';
+import { GamificationProvider } from './context/GamificationContext';
+import { Layout } from './components/layout/Layout';
+import { RewardToast } from './components/gamification/RewardToast';
+import { Dashboard } from './pages/Dashboard';
+import { QuickTest } from './pages/QuickTest';
+import { LessonsPage } from './pages/LessonsPage';
+import { LessonDetailPage } from './pages/LessonDetailPage';
+import { StageDetailPage } from './pages/StageDetailPage';
+import { KeyboardPage } from './pages/KeyboardPage';
+import { SettingsPage } from './pages/SettingsPage';
+
+const WeakKeysPage = lazy(() =>
+  import('./pages/WeakKeysPage').then((m) => ({ default: m.WeakKeysPage }))
+);
+const AnalyticsPage = lazy(() =>
+  import('./pages/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage }))
+);
+const AchievementsPage = lazy(() =>
+  import('./pages/AchievementsPage').then((m) => ({ default: m.AchievementsPage }))
+);
+const DailyMissionsPage = lazy(() =>
+  import('./pages/DailyMissionsPage').then((m) => ({ default: m.DailyMissionsPage }))
+);
+const InventoryPage = lazy(() =>
+  import('./pages/InventoryPage').then((m) => ({ default: m.InventoryPage }))
+);
+const GamesPage = lazy(() =>
+  import('./pages/GamesPage').then((m) => ({ default: m.GamesPage }))
+);
+const PassagesPage = lazy(() =>
+  import('./pages/PassagesPage').then((m) => ({ default: m.PassagesPage }))
+);
+
+function RouteFallback() {
+  return (
+    <div
+      className="rounded-2xl border p-8 text-center text-sm font-semibold"
+      style={{
+        backgroundColor: 'var(--kp-bg-elevated)',
+        borderColor: 'var(--kp-border)',
+        color: 'var(--kp-text-muted)',
+      }}
+    >
+      Loading module...
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <ThemeProvider>
+        <AppProvider>
+          <GamificationProvider>
+            <Layout>
+              <Suspense fallback={<RouteFallback />}>
+                <Routes>
+                  <Route path="/" element={<Dashboard />} />
+                  <Route path="/quick-test" element={<QuickTest />} />
+                  <Route path="/lessons" element={<LessonsPage />} />
+                  <Route path="/lessons/:lessonId" element={<LessonDetailPage />} />
+                  <Route path="/passages" element={<PassagesPage />} />
+                  <Route path="/academy/:stageId" element={<StageDetailPage />} />
+                  <Route path="/keyboard" element={<KeyboardPage />} />
+                  <Route path="/weak-keys" element={<WeakKeysPage />} />
+                  <Route path="/analytics" element={<AnalyticsPage />} />
+                  <Route path="/achievements" element={<AchievementsPage />} />
+                  <Route path="/daily-missions" element={<DailyMissionsPage />} />
+                  <Route path="/inventory" element={<InventoryPage />} />
+                  <Route path="/games" element={<GamesPage />} />
+                  <Route path="/settings" element={<SettingsPage />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Suspense>
+            </Layout>
+            <RewardToast />
+          </GamificationProvider>
+        </AppProvider>
+      </ThemeProvider>
+    </BrowserRouter>
+  );
+}

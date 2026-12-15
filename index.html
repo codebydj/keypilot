@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#faf5ff" />
+    <script>
+      (function () {
+        try {
+          var theme = localStorage.getItem('keypilot_theme');
+          var meta = document.querySelector('meta[name="color-scheme"]');
+          var themeColor = document.querySelector('meta[name="theme-color"]');
+          var darkThemes = {
+            dark: '#0d0b14',
+            'midnight-neon': '#060914',
+            'cyber-tokyo': '#11081f',
+            'space-academy': '#081024',
+          };
+          var lightThemes = {
+            light: '#f8f7fc',
+            anime: '#faf5ff',
+            sakura: '#fff7fa',
+          };
+          if (theme && darkThemes[theme]) {
+            meta.content = 'dark';
+            document.documentElement.dataset.theme = theme;
+            if (themeColor) themeColor.content = darkThemes[theme];
+          } else if (theme && lightThemes[theme]) {
+            meta.content = 'light';
+            document.documentElement.dataset.theme = theme;
+            if (themeColor) themeColor.content = lightThemes[theme];
+          } else {
+            meta.content = 'light dark';
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <title>KeyPilot — Adaptive Typing Practice Platform</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

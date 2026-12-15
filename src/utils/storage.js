@@ -1,0 +1,1006 @@
+import { normalizeKeyForStats } from './keyboardMetrics.js';
+import { computePassageDifficulty } from './passageUtils.js';
+import { idbStore, IDB_COLLECTIONS } from './idbStore.js';
+
+export const SESSION_IDB_THRESHOLD = 500;
+export const PASSAGE_IDB_COUNT_THRESHOLD = 15;
+export const PASSAGE_IDB_BYTES_THRESHOLD = 48 * 1024;
+
+const idbMemoryCache = {
+  sessions: null,
+  passages: null,
+  sessionsInIdb: false,
+  passagesInIdb: false,
+};
+
+export function _resetStorageMemoryCacheForTests() {
+  idbMemoryCache.sessions = null;
+  idbMemoryCache.passages = null;
+  idbMemoryCache.sessionsInIdb = false;
+  idbMemoryCache.passagesInIdb = false;
+}
+
+const KEYS = {
+  THEME: 'keypilot_theme',
+  SESSIONS: 'keypilot_sessions',
+  KEY_STATS: 'keypilot_key_stats',
+  KEYBOARD_STATS: 'keypilot_keyboard_stats',
+  SETTINGS: 'keypilot_settings',
+  CUSTOM_PASSAGES: 'keypilot_custom_passages',
+  LESSONS_PROGRESS: 'keypilot_lessons_progress',
+  GAMIFICATION: 'keypilot_gamification',
+  ADAPTIVE_PROGRESS: 'keypilot_adaptive_progress',
+  STAGE_PROGRESS: 'keypilot_stage_progress',
+  STAGE_ATTEMPTS: 'keypilot_stage_attempts',
+  STAGE_UNLOCKS: 'keypilot_stage_unlocks',
+  GAMIFICATION_PROFILE: 'keypilot_gamification_profile',
+  XP_TRANSACTIONS: 'keypilot_xp_transactions',
+  ACHIEVEMENTS: 'keypilot_achievements',
+  DAILY_MISSIONS: 'keypilot_daily_missions',
+  INVENTORY: 'keypilot_inventory',
+  SOUND_SETTINGS: 'keypilot_sound_settings',
+  MISTAKE_HISTORY: 'keypilot_mistake_history',
+  GAME_HISTORY: 'keypilot_game_history',
+};
+
+export const DEFAULT_SETTINGS = {
+  dailyGoalMinutes: 15,
+  dailyGoalSessions: 3,
+  soundEnabled: false,
+  showFingerHints: true,
+  showOnScreenKeyboard: 'auto', // 'auto' | 'on' | 'off'
+  visualEffects: 'full', // 'full' | 'reduced' | 'off'
+  layout: 'QWERTY',
+  lastBackupAt: null,
+  backupReminderDismissedAt: null,
+  backupReminderEnabled: true,
+};
+
+export const DEFAULT_GAMIFICATION = {
+  xp: 0,
+  level: 1,
+  unlockedAchievements: [],
+};
+
+export function safeReadJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+export function safeWriteJSON(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function hasLocalStorageKey(key) {
+  try {
+    return localStorage.getItem(key) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function safeRemoveKey(key) {
+  try {
+    localStorage.removeItem(key);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function estimateSerializedBytes(value) {
+  try {
+    return JSON.stringify(value).length * 2;
+  } catch {
+    return 0;
+  }
+}
+
+function dedupeSessions(list) {
+  const seen = new Set();
+  const out = [];
+  for (const s of list) {
+    if (!s || typeof s !== 'object') continue;
+    const key = s.id || `${s.timestamp || ''}_${s.passageTitle || ''}_${s.wpm || 0}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(s);
+  }
+  return out.sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
+}
+
+function verifyIdbSessionsCopy(expected, actual) {
+  if (!Array.isArray(actual) || actual.length !== expected.length) return false;
+  if (expected.length === 0) return true;
+  return (
+    actual[0]?.id === expected[0]?.id &&
+    actual[expected.length - 1]?.id === expected[expected.length - 1]?.id
+  );
+}
+
+function readLocalSessions() {
+  const list = safeReadJSON(KEYS.SESSIONS, []);
+  return Array.isArray(list) ? list : [];
+}
+
+async function persistSessionsSmartAsync(sessionsList) {
+  const normalized = Array.isArray(sessionsList) ? sessionsList : [];
+  idbMemoryCache.sessions = normalized;
+
+  const needsIdb = normalized.length > SESSION_IDB_THRESHOLD || idbMemoryCache.sessionsInIdb;
+  if (!needsIdb) {
+    safeWriteJSON(KEYS.SESSIONS, normalized);
+    return { source: 'localStorage', migrated: false, sessions: normalized };
+  }
+
+  const idbAvailable = await idbStore.isAvailable();
+  if (idbAvailable) {
+    const wrote = await idbStore.set(IDB_COLLECTIONS.SESSIONS, normalized);
+    const verified = wrote ? await idbStore.get(IDB_COLLECTIONS.SESSIONS) : null;
+    if (verifyIdbSessionsCopy(normalized, verified)) {
+      const hadLocal = hasLocalStorageKey(KEYS.SESSIONS);
+      idbMemoryCache.sessionsInIdb = true;
+      safeRemoveKey(KEYS.SESSIONS);
+      return { source: 'idb', migrated: hadLocal, sessions: normalized };
+    }
+  }
+
+  // Fallback to localStorage (capped at SESSION_IDB_THRESHOLD to avoid quota overflow)
+  const fallback = normalized.slice(0, SESSION_IDB_THRESHOLD);
+  idbMemoryCache.sessions = fallback;
+  idbMemoryCache.sessionsInIdb = false;
+  safeWriteJSON(KEYS.SESSIONS, fallback);
+  return { source: 'localStorage', migrated: false, sessions: fallback };
+}
+
+export function getSessions() {
+  if (Array.isArray(idbMemoryCache.sessions)) {
+    return idbMemoryCache.sessions;
+  }
+  return readLocalSessions();
+}
+
+export function saveSession(session) {
+  const sessions = getSessions();
+  const updated = [session, ...sessions];
+
+  if (updated.length <= SESSION_IDB_THRESHOLD && !idbMemoryCache.sessionsInIdb) {
+    idbMemoryCache.sessions = updated;
+    safeWriteJSON(KEYS.SESSIONS, updated);
+    return updated;
+  }
+
+  idbMemoryCache.sessions = updated;
+  if (!idbMemoryCache.sessionsInIdb) {
+    safeWriteJSON(KEYS.SESSIONS, updated.slice(0, SESSION_IDB_THRESHOLD));
+  }
+  void persistSessionsSmartAsync(updated);
+  return updated;
+}
+
+export async function saveSessionAsync(session) {
+  const updated = [session, ...(await getSessionsAsync())];
+  const res = await persistSessionsSmartAsync(updated);
+  return res.sessions;
+}
+
+export async function hydrateSessionsFromIdb() {
+  const localSessions = readLocalSessions();
+  const idbAvailable = await idbStore.isAvailable();
+
+  if (!idbAvailable) {
+    idbMemoryCache.sessions = localSessions;
+    idbMemoryCache.sessionsInIdb = false;
+    return { sessions: localSessions, migrated: false, source: 'localStorage' };
+  }
+
+  const idbSessions = await idbStore.get(IDB_COLLECTIONS.SESSIONS);
+  const hasIdb = Array.isArray(idbSessions);
+  const combined = hasIdb ? dedupeSessions([...localSessions, ...idbSessions]) : localSessions;
+
+  if (hasIdb || combined.length > SESSION_IDB_THRESHOLD) {
+    return persistSessionsSmartAsync(combined);
+  }
+
+  idbMemoryCache.sessions = combined;
+  idbMemoryCache.sessionsInIdb = false;
+  return { sessions: combined, migrated: false, source: 'localStorage' };
+}
+
+export async function getSessionsAsync() {
+  const res = await hydrateSessionsFromIdb();
+  return res.sessions;
+}
+
+export function getSettings() {
+  const saved = safeReadJSON(KEYS.SETTINGS, {});
+  const merged = { ...DEFAULT_SETTINGS, ...(saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}) };
+  if (!['auto', 'on', 'off'].includes(merged.showOnScreenKeyboard)) {
+    merged.showOnScreenKeyboard = 'auto';
+  }
+  if (!['full', 'reduced', 'off'].includes(merged.visualEffects)) {
+    merged.visualEffects = 'full';
+  }
+  if (typeof merged.backupReminderEnabled !== 'boolean') {
+    merged.backupReminderEnabled = true;
+  }
+  return merged;
+}
+
+export function saveSettings(partial) {
+  const next = { ...getSettings(), ...partial };
+  safeWriteJSON(KEYS.SETTINGS, next);
+  return next;
+}
+
+export function getKeyStats() {
+  return safeReadJSON(KEYS.KEY_STATS, {});
+}
+
+export function getKeyboardStats() {
+  const data = safeReadJSON(KEYS.KEYBOARD_STATS, {});
+  return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+}
+
+export function recordKeyboardAttempt(expectedChar, isCorrect) {
+  const normalized = normalizeKeyForStats(expectedChar);
+  if (!normalized) return getKeyboardStats();
+
+  const all = getKeyboardStats();
+  const prev = all[normalized] || {
+    total: 0,
+    correct: 0,
+    incorrect: 0,
+    accuracy: 100,
+    lastPracticedAt: null,
+  };
+
+  const total = prev.total + 1;
+  const correct = prev.correct + (isCorrect ? 1 : 0);
+  const incorrect = prev.incorrect + (isCorrect ? 0 : 1);
+  const accuracy = Math.round((correct / total) * 1000) / 10;
+
+  const nextAll = {
+    ...all,
+    [normalized]: {
+      total,
+      correct,
+      incorrect,
+      accuracy,
+      lastPracticedAt: new Date().toISOString(),
+    },
+  };
+
+  safeWriteJSON(KEYS.KEYBOARD_STATS, nextAll);
+  return nextAll;
+}
+
+export function clearKeyboardStats() {
+  try {
+    localStorage.removeItem(KEYS.KEYBOARD_STATS);
+  } catch {
+    // Ignore storage errors
+  }
+  return {};
+}
+
+export function getGamification() {
+  return { ...DEFAULT_GAMIFICATION, ...safeReadJSON(KEYS.GAMIFICATION, {}) };
+}
+
+export function getLessonsProgress() {
+  const data = safeReadJSON(KEYS.LESSONS_PROGRESS, {});
+  return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+}
+
+export function saveLessonProgress(lessonId, result) {
+  const all = getLessonsProgress();
+  const prev = all[lessonId] || {};
+  const timestamp = new Date().toISOString();
+
+  const updatedEntry = {
+    lessonId,
+    completed: true,
+    attempts: (prev.attempts || 0) + 1,
+    bestWpm: Math.max(prev.bestWpm || 0, result.wpm || 0),
+    bestAccuracy: Math.max(prev.bestAccuracy || 0, result.accuracy || 0),
+    latestResult: {
+      wpm: result.wpm,
+      accuracy: result.accuracy,
+      correctKeystrokes: result.correctKeystrokes,
+      incorrectKeystrokes: result.incorrectKeystrokes,
+      elapsedSeconds: result.elapsedSeconds,
+      completedAt: timestamp,
+    },
+    completedAt: timestamp,
+  };
+
+  const nextAll = { ...all, [lessonId]: updatedEntry };
+  safeWriteJSON(KEYS.LESSONS_PROGRESS, nextAll);
+  return nextAll;
+}
+
+function normalizeCustomPassageEntry(raw, idx = 0) {
+  if (!raw) return null;
+  if (typeof raw === 'string') {
+    const now = new Date().toISOString();
+    return {
+      id: `custom_${Date.now()}_${idx}`,
+      title: `Custom Passage ${idx + 1}`,
+      text: raw,
+      type: 'prose',
+      tags: [],
+      difficulty: computePassageDifficulty(raw, 'prose'),
+      createdAt: now,
+      updatedAt: now,
+      timesTyped: 0,
+      bestWpm: 0,
+      bestAccuracy: 0,
+      favorite: false,
+    };
+  }
+  if (typeof raw !== 'object' || typeof raw.text !== 'string') return null;
+  const now = new Date().toISOString();
+  const type = ['prose', 'code', 'notes', 'quotes'].includes(raw.type) ? raw.type : 'prose';
+  return {
+    id: raw.id || `custom_${Date.now()}_${idx}`,
+    title: raw.title || 'Untitled Passage',
+    text: raw.text,
+    type,
+    language: type === 'code' ? raw.language || 'js' : undefined,
+    tags: Array.isArray(raw.tags) ? raw.tags.filter((t) => typeof t === 'string') : [],
+    difficulty: raw.difficulty || computePassageDifficulty(raw.text, type),
+    createdAt: raw.createdAt || now,
+    updatedAt: raw.updatedAt || now,
+    timesTyped: Number(raw.timesTyped) || 0,
+    bestWpm: Number(raw.bestWpm) || 0,
+    bestAccuracy: Number(raw.bestAccuracy) || 0,
+    favorite: Boolean(raw.favorite),
+  };
+}
+
+export function getCustomPassagesData() {
+  const raw = safeReadJSON(KEYS.CUSTOM_PASSAGES, null);
+  if (!raw) {
+    return { schemaVersion: 2, passages: [] };
+  }
+  if (Array.isArray(raw)) {
+    const migrated = {
+      schemaVersion: 2,
+      passages: raw.map((item, idx) => normalizeCustomPassageEntry(item, idx)).filter(Boolean),
+    };
+    safeWriteJSON(KEYS.CUSTOM_PASSAGES, migrated);
+    return migrated;
+  }
+  if (typeof raw === 'object' && Array.isArray(raw.passages)) {
+    const normalized = raw.passages
+      .map((item, idx) => normalizeCustomPassageEntry(item, idx))
+      .filter(Boolean);
+    if (raw.schemaVersion !== 2) {
+      const migrated = { schemaVersion: 2, passages: normalized };
+      safeWriteJSON(KEYS.CUSTOM_PASSAGES, migrated);
+      return migrated;
+    }
+    return { schemaVersion: 2, passages: normalized };
+  }
+  return { schemaVersion: 2, passages: [] };
+}
+
+function shouldUseIdbForPassages(passages) {
+  if (!Array.isArray(passages)) return false;
+  if (idbMemoryCache.passagesInIdb) return true;
+  if (passages.length > PASSAGE_IDB_COUNT_THRESHOLD) return true;
+  return estimateSerializedBytes({ schemaVersion: 2, passages }) > PASSAGE_IDB_BYTES_THRESHOLD;
+}
+
+function verifyIdbPassagesCopy(expected, actual) {
+  if (!actual || typeof actual !== 'object') return false;
+  if (actual.schemaVersion !== 2 || !Array.isArray(actual.passages)) return false;
+  if (actual.passages.length !== expected.length) return false;
+  if (expected.length === 0) return true;
+  return (
+    actual.passages[0]?.id === expected[0]?.id &&
+    actual.passages[0]?.text === expected[0]?.text &&
+    actual.passages[expected.length - 1]?.id === expected[expected.length - 1]?.id
+  );
+}
+
+function dedupeCustomPassages(list) {
+  const byId = new Map();
+  for (const item of list) {
+    const normalized = normalizeCustomPassageEntry(item);
+    if (!normalized) continue;
+    const prev = byId.get(normalized.id);
+    if (!prev) {
+      byId.set(normalized.id, normalized);
+      continue;
+    }
+    const useIncoming = new Date(normalized.updatedAt || 0) >= new Date(prev.updatedAt || 0);
+    const base = useIncoming ? normalized : prev;
+    byId.set(normalized.id, {
+      ...base,
+      timesTyped: Math.max(prev.timesTyped || 0, normalized.timesTyped || 0),
+      bestWpm: Math.max(prev.bestWpm || 0, normalized.bestWpm || 0),
+      bestAccuracy: Math.max(prev.bestAccuracy || 0, normalized.bestAccuracy || 0),
+      favorite: Boolean(prev.favorite || normalized.favorite),
+    });
+  }
+  return Array.from(byId.values()).sort(
+    (a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0)
+  );
+}
+
+async function persistPassagesSmartAsync(passagesList) {
+  const normalized = dedupeCustomPassages(Array.isArray(passagesList) ? passagesList : []);
+  idbMemoryCache.passages = normalized;
+
+  if (!shouldUseIdbForPassages(normalized)) {
+    safeWriteJSON(KEYS.CUSTOM_PASSAGES, { schemaVersion: 2, passages: normalized });
+    return { source: 'localStorage', migrated: false, passages: normalized };
+  }
+
+  const idbAvailable = await idbStore.isAvailable();
+  if (idbAvailable) {
+    const payload = { schemaVersion: 2, passages: normalized };
+    const wrote = await idbStore.set(IDB_COLLECTIONS.CUSTOM_PASSAGES, payload);
+    const verified = wrote ? await idbStore.get(IDB_COLLECTIONS.CUSTOM_PASSAGES) : null;
+    if (verifyIdbPassagesCopy(normalized, verified)) {
+      const hadLocal = hasLocalStorageKey(KEYS.CUSTOM_PASSAGES);
+      idbMemoryCache.passagesInIdb = true;
+      safeRemoveKey(KEYS.CUSTOM_PASSAGES);
+      return { source: 'idb', migrated: hadLocal, passages: normalized };
+    }
+  }
+
+  // Fallback to localStorage if IndexedDB is unavailable or verification failed
+  idbMemoryCache.passagesInIdb = false;
+  safeWriteJSON(KEYS.CUSTOM_PASSAGES, { schemaVersion: 2, passages: normalized });
+  return { source: 'localStorage', migrated: false, passages: normalized };
+}
+
+export function getCustomPassages() {
+  if (Array.isArray(idbMemoryCache.passages)) {
+    return idbMemoryCache.passages;
+  }
+  return getCustomPassagesData().passages;
+}
+
+export function saveCustomPassagesList(passages) {
+  const normalized = Array.isArray(passages) ? passages : [];
+  idbMemoryCache.passages = normalized;
+  if (!shouldUseIdbForPassages(normalized)) {
+    safeWriteJSON(KEYS.CUSTOM_PASSAGES, { schemaVersion: 2, passages: normalized });
+    return normalized;
+  }
+  if (!idbMemoryCache.passagesInIdb) {
+    safeWriteJSON(KEYS.CUSTOM_PASSAGES, { schemaVersion: 2, passages: normalized });
+  }
+  void persistPassagesSmartAsync(normalized);
+  return normalized;
+}
+
+export async function hydrateCustomPassagesFromIdb() {
+  const localList = getCustomPassagesData().passages;
+  const idbAvailable = await idbStore.isAvailable();
+
+  if (!idbAvailable) {
+    idbMemoryCache.passages = localList;
+    idbMemoryCache.passagesInIdb = false;
+    return { passages: localList, migrated: false, source: 'localStorage' };
+  }
+
+  const idbRaw = await idbStore.get(IDB_COLLECTIONS.CUSTOM_PASSAGES);
+  const idbList = Array.isArray(idbRaw?.passages)
+    ? idbRaw.passages.map((item, idx) => normalizeCustomPassageEntry(item, idx)).filter(Boolean)
+    : Array.isArray(idbRaw)
+      ? idbRaw.map((item, idx) => normalizeCustomPassageEntry(item, idx)).filter(Boolean)
+      : null;
+
+  const hasIdb = Array.isArray(idbList);
+  const combined = hasIdb ? dedupeCustomPassages([...localList, ...idbList]) : localList;
+
+  if (hasIdb) {
+    idbMemoryCache.passagesInIdb = true;
+  }
+
+  if (hasIdb || shouldUseIdbForPassages(combined)) {
+    return persistPassagesSmartAsync(combined);
+  }
+
+  idbMemoryCache.passages = combined;
+  idbMemoryCache.passagesInIdb = false;
+  return { passages: combined, migrated: false, source: 'localStorage' };
+}
+
+export async function getCustomPassagesAsync() {
+  const res = await hydrateCustomPassagesFromIdb();
+  return res.passages;
+}
+
+export async function saveCustomPassagesListAsync(passages) {
+  const res = await persistPassagesSmartAsync(passages);
+  return res.passages;
+}
+
+export function upsertCustomPassage(passage) {
+  const list = getCustomPassages();
+  const normalized = normalizeCustomPassageEntry(passage);
+  if (!normalized) return list;
+  const existsIdx = list.findIndex((p) => p.id === normalized.id);
+  const next =
+    existsIdx >= 0
+      ? list.map((p, idx) => (idx === existsIdx ? { ...p, ...normalized, updatedAt: new Date().toISOString() } : p))
+      : [normalized, ...list];
+  return saveCustomPassagesList(next);
+}
+
+export async function upsertCustomPassageAsync(passage) {
+  const list = await getCustomPassagesAsync();
+  const normalized = normalizeCustomPassageEntry(passage);
+  if (!normalized) return list;
+  const existsIdx = list.findIndex((p) => p.id === normalized.id);
+  const next =
+    existsIdx >= 0
+      ? list.map((p, idx) => (idx === existsIdx ? { ...p, ...normalized, updatedAt: new Date().toISOString() } : p))
+      : [normalized, ...list];
+  return saveCustomPassagesListAsync(next);
+}
+
+export function deleteCustomPassage(id) {
+  const list = getCustomPassages();
+  return saveCustomPassagesList(list.filter((p) => p.id !== id));
+}
+
+export async function deleteCustomPassageAsync(id) {
+  const list = await getCustomPassagesAsync();
+  return saveCustomPassagesListAsync(list.filter((p) => p.id !== id));
+}
+
+export function recordCustomPassageRun(id, { wpm = 0, accuracy = 0 }) {
+  const list = getCustomPassages();
+  const next = list.map((p) =>
+    p.id === id
+      ? {
+          ...p,
+          timesTyped: (p.timesTyped || 0) + 1,
+          bestWpm: Math.max(p.bestWpm || 0, wpm),
+          bestAccuracy: Math.max(p.bestAccuracy || 0, accuracy),
+          updatedAt: new Date().toISOString(),
+        }
+      : p
+  );
+  return saveCustomPassagesList(next);
+}
+
+export async function recordCustomPassageRunAsync(id, { wpm = 0, accuracy = 0 }) {
+  const list = await getCustomPassagesAsync();
+  const next = list.map((p) =>
+    p.id === id
+      ? {
+          ...p,
+          timesTyped: (p.timesTyped || 0) + 1,
+          bestWpm: Math.max(p.bestWpm || 0, wpm),
+          bestAccuracy: Math.max(p.bestAccuracy || 0, accuracy),
+          updatedAt: new Date().toISOString(),
+        }
+      : p
+  );
+  return saveCustomPassagesListAsync(next);
+}
+
+export async function hydrateStorageFromIdb() {
+  const [sessionsRes, passagesRes] = await Promise.all([
+    hydrateSessionsFromIdb(),
+    hydrateCustomPassagesFromIdb(),
+  ]);
+  return {
+    sessions: sessionsRes.sessions,
+    sessionsSource: sessionsRes.source,
+    sessionsMigrated: sessionsRes.migrated,
+    passages: passagesRes.passages,
+    passagesSource: passagesRes.source,
+    passagesMigrated: passagesRes.migrated,
+  };
+}
+
+export function estimateLocalStorageBytes() {
+  try {
+    let totalChars = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      const v = localStorage.getItem(k) || '';
+      totalChars += k.length + v.length;
+    }
+    // UTF-16 chars take ~2 bytes in browser localStorage quota calculations
+    return totalChars * 2;
+  } catch {
+    return 0;
+  }
+}
+
+export async function getStorageSummaryAsync() {
+  const localStorageBytes = estimateLocalStorageBytes();
+  const idbAvailable = await idbStore.isAvailable();
+  const idbAll = idbAvailable ? await idbStore.getAll() : {};
+  const idbBytes = idbAvailable ? await idbStore.estimateBytes() : 0;
+  return {
+    localStorageBytes,
+    idbBytes,
+    totalBytes: localStorageBytes + idbBytes,
+    idbAvailable,
+    sessionsInIdb: Array.isArray(idbAll[IDB_COLLECTIONS.SESSIONS]),
+    passagesInIdb: Boolean(
+      idbAll[IDB_COLLECTIONS.CUSTOM_PASSAGES] &&
+        Array.isArray(idbAll[IDB_COLLECTIONS.CUSTOM_PASSAGES].passages)
+    ),
+  };
+}
+
+export function listAllKeyPilotLocalStorageKeys() {
+  const keys = new Set(Object.values(KEYS));
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('keypilot_')) {
+        keys.add(k);
+      }
+    }
+  } catch {
+    // Ignore storage iteration errors
+  }
+  return Array.from(keys);
+}
+
+export async function clearAllKeyPilotData({ preserveTheme = true } = {}) {
+  const keys = listAllKeyPilotLocalStorageKeys();
+  for (const key of keys) {
+    if (preserveTheme && key === KEYS.THEME) continue;
+    safeRemoveKey(key);
+  }
+  await idbStore.clear();
+  _resetStorageMemoryCacheForTests();
+}
+
+export function getAdaptiveProgress() {
+  const data = safeReadJSON(KEYS.ADAPTIVE_PROGRESS, {});
+  return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+}
+
+export function saveAdaptiveDrillResult({ targetKeys = [], sessionKeyAttempts = {}, wpm, accuracy }) {
+  const prev = getAdaptiveProgress();
+  const timestamp = new Date().toISOString();
+  const next = { ...prev };
+
+  for (const key of targetKeys) {
+    const attempt = sessionKeyAttempts[key];
+    const keyAcc = attempt && attempt.total > 0
+      ? Math.round((attempt.correct / attempt.total) * 1000) / 10
+      : accuracy;
+    const prevEntry = prev[key] || { drillsCompleted: 0, lastAccuracy: null, mastered: false };
+    next[key] = {
+      drillsCompleted: prevEntry.drillsCompleted + 1,
+      lastAccuracy: keyAcc,
+      bestAccuracy: Math.max(prevEntry.bestAccuracy || 0, keyAcc),
+      lastWpm: wpm,
+      mastered: prevEntry.mastered || keyAcc >= 95,
+      updatedAt: timestamp,
+    };
+  }
+
+  const history = Array.isArray(prev._history) ? prev._history : [];
+  next._history = [
+    { targetKeys, wpm, accuracy, timestamp },
+    ...history,
+  ].slice(0, 50);
+
+  safeWriteJSON(KEYS.ADAPTIVE_PROGRESS, next);
+  return next;
+}
+
+const LESSON_TO_STAGE_MAP = {
+  'home-row-1': 'stage-001',
+  'home-row-2': 'stage-002',
+  'home-row-3': 'stage-003',
+  'home-row-4': 'stage-041',
+  'home-row-5': 'stage-050',
+  'home-row-6': 'stage-060',
+  'top-row-1': 'stage-061',
+  'top-row-2': 'stage-062',
+  'top-row-3': 'stage-063',
+  'top-row-4': 'stage-085',
+  'top-row-5': 'stage-095',
+  'top-row-6': 'stage-110',
+  'bottom-row-1': 'stage-111',
+  'bottom-row-2': 'stage-112',
+  'bottom-row-3': 'stage-113',
+  'bottom-row-4': 'stage-135',
+  'bottom-row-5': 'stage-145',
+  'bottom-row-6': 'stage-160',
+  'number-row-1': 'stage-351',
+  'number-row-2': 'stage-352',
+  'number-row-3': 'stage-353',
+  'number-row-4': 'stage-370',
+  'number-row-5': 'stage-380',
+  'number-row-6': 'stage-390',
+  'symbols-1': 'stage-391',
+  'symbols-2': 'stage-392',
+  'symbols-3': 'stage-393',
+  'symbols-4': 'stage-420',
+  'symbols-5': 'stage-435',
+  'symbols-6': 'stage-450',
+};
+
+export function getStageProgress() {
+  const existing = safeReadJSON(KEYS.STAGE_PROGRESS, {});
+  const progress = existing && typeof existing === 'object' && !Array.isArray(existing) ? { ...existing } : {};
+  const lessons = getLessonsProgress();
+  let migrated = false;
+
+  for (const [lessonId, stageId] of Object.entries(LESSON_TO_STAGE_MAP)) {
+    const lProg = lessons[lessonId];
+    if (lProg?.completed && !progress[stageId]) {
+      progress[stageId] = {
+        stageId,
+        completed: true,
+        bestWpm: lProg.bestWpm || 0,
+        bestAccuracy: lProg.bestAccuracy || 0,
+        bestScore: 1500,
+        stars: 3,
+        migratedFromLesson: lessonId,
+        completedAt: lProg.completedAt || new Date().toISOString(),
+      };
+      migrated = true;
+    }
+  }
+
+  if (migrated) {
+    safeWriteJSON(KEYS.STAGE_PROGRESS, progress);
+  }
+  return progress;
+}
+
+export function getStageAttempts() {
+  const data = safeReadJSON(KEYS.STAGE_ATTEMPTS, {});
+  return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+}
+
+export function getStageUnlocks() {
+  const data = safeReadJSON(KEYS.STAGE_UNLOCKS, {});
+  return data && typeof data === 'object' && !Array.isArray(data) ? data : { 'stage-001': true };
+}
+
+export function saveStageAttemptAndProgress(stage, evaluation, metrics) {
+  const attemptsAll = getStageAttempts();
+  const prevAttempts = attemptsAll[stage.id] || [];
+  const timestamp = new Date().toISOString();
+
+  const attemptEntry = {
+    wpm: metrics.wpm,
+    accuracy: metrics.accuracy,
+    score: evaluation.score,
+    stars: evaluation.stars,
+    passed: evaluation.passed,
+    elapsedSeconds: metrics.elapsedSeconds,
+    timestamp,
+  };
+
+  const nextAttempts = {
+    ...attemptsAll,
+    [stage.id]: [attemptEntry, ...prevAttempts].slice(0, 20),
+  };
+  safeWriteJSON(KEYS.STAGE_ATTEMPTS, nextAttempts);
+
+  let nextProgress = getStageProgress();
+  let nextUnlocks = getStageUnlocks();
+
+  if (evaluation.passed) {
+    const prevProg = nextProgress[stage.id] || {};
+    nextProgress = {
+      ...nextProgress,
+      [stage.id]: {
+        stageId: stage.id,
+        completed: true,
+        bestWpm: Math.max(prevProg.bestWpm || 0, metrics.wpm),
+        bestAccuracy: Math.max(prevProg.bestAccuracy || 0, metrics.accuracy),
+        bestScore: Math.max(prevProg.bestScore || 0, evaluation.score),
+        stars: Math.max(prevProg.stars || 0, evaluation.stars),
+        completedAt: timestamp,
+      },
+    };
+    safeWriteJSON(KEYS.STAGE_PROGRESS, nextProgress);
+
+    const nextStageNum = stage.stageNumber + 1;
+    if (nextStageNum <= 600) {
+      const nextStageId = `stage-${String(nextStageNum).padStart(3, '0')}`;
+      nextUnlocks = { ...nextUnlocks, [nextStageId]: true };
+      safeWriteJSON(KEYS.STAGE_UNLOCKS, nextUnlocks);
+    }
+  }
+
+  return {
+    stageProgress: nextProgress,
+    stageAttempts: nextAttempts,
+    stageUnlocks: nextUnlocks,
+  };
+}
+
+export function computeTodayStats(sessions) {
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const todaySessions = sessions.filter(
+    (s) => typeof s.timestamp === 'string' && s.timestamp.slice(0, 10) === todayStr
+  );
+  const totalSeconds = todaySessions.reduce((acc, s) => acc + (s.durationSeconds || 0), 0);
+  return {
+    sessionsCount: todaySessions.length,
+    minutesPracticed: Math.round((totalSeconds / 60) * 10) / 10,
+  };
+}
+
+export function computeTotalPracticeMinutes(sessions) {
+  const totalSeconds = sessions.reduce((acc, s) => acc + (s.durationSeconds || 0), 0);
+  return Math.round((totalSeconds / 60) * 10) / 10;
+}
+
+export function computeStreakDays(sessions) {
+  if (!sessions.length) return 0;
+  const daySet = new Set(
+    sessions
+      .map((s) => (typeof s.timestamp === 'string' ? s.timestamp.slice(0, 10) : null))
+      .filter(Boolean)
+  );
+  let streak = 0;
+  const cursor = new Date();
+  const todayKey = cursor.toISOString().slice(0, 10);
+  if (!daySet.has(todayKey)) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  while (daySet.has(cursor.toISOString().slice(0, 10))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+export const DEFAULT_SOUND_SETTINGS = {
+  schemaVersion: 1,
+  enabled: true,
+  muted: false,
+  masterVolume: 0.7,
+  keyboardVolume: 0.5,
+  uiVolume: 0.6,
+  rewardVolume: 0.8,
+  style: 'soft',
+};
+
+export function getGamificationProfile() {
+  const data = safeReadJSON(KEYS.GAMIFICATION_PROFILE, null);
+  if (data && typeof data === 'object' && !Array.isArray(data)) {
+    return {
+      schemaVersion: 1,
+      xp: typeof data.xp === 'number' ? data.xp : 0,
+      awardedSources: data.awardedSources && typeof data.awardedSources === 'object' ? data.awardedSources : {},
+      flags: data.flags && typeof data.flags === 'object' ? data.flags : {},
+    };
+  }
+  return { schemaVersion: 1, xp: 0, awardedSources: {}, flags: {} };
+}
+
+export function saveGamificationProfile(profile) {
+  safeWriteJSON(KEYS.GAMIFICATION_PROFILE, { ...profile, schemaVersion: 1 });
+  return profile;
+}
+
+export function getXpTransactions() {
+  const list = safeReadJSON(KEYS.XP_TRANSACTIONS, []);
+  return Array.isArray(list) ? list : [];
+}
+
+export function appendXpTransaction(tx) {
+  const list = getXpTransactions();
+  const next = [tx, ...list].slice(0, 200);
+  safeWriteJSON(KEYS.XP_TRANSACTIONS, next);
+  return next;
+}
+
+export function getAchievementsState() {
+  const data = safeReadJSON(KEYS.ACHIEVEMENTS, null);
+  if (data && typeof data === 'object' && !Array.isArray(data)) {
+    return {
+      schemaVersion: 1,
+      unlocked: data.unlocked && typeof data.unlocked === 'object' ? data.unlocked : {},
+    };
+  }
+  return { schemaVersion: 1, unlocked: {} };
+}
+
+export function saveAchievementsState(state) {
+  safeWriteJSON(KEYS.ACHIEVEMENTS, { ...state, schemaVersion: 1 });
+  return state;
+}
+
+export function getDailyMissionsState() {
+  const data = safeReadJSON(KEYS.DAILY_MISSIONS, null);
+  if (data && typeof data === 'object' && !Array.isArray(data)) {
+    return {
+      schemaVersion: 1,
+      dateKey: data.dateKey || null,
+      missions: Array.isArray(data.missions) ? data.missions : [],
+      history: Array.isArray(data.history) ? data.history : [],
+    };
+  }
+  return { schemaVersion: 1, dateKey: null, missions: [], history: [] };
+}
+
+export function saveDailyMissionsState(state) {
+  safeWriteJSON(KEYS.DAILY_MISSIONS, { ...state, schemaVersion: 1 });
+  return state;
+}
+
+export function getInventoryState() {
+  const data = safeReadJSON(KEYS.INVENTORY, null);
+  if (data && typeof data === 'object' && !Array.isArray(data)) {
+    return {
+      schemaVersion: 1,
+      equippedTitleId: data.equippedTitleId || 'title-cadet',
+    };
+  }
+  return { schemaVersion: 1, equippedTitleId: 'title-cadet' };
+}
+
+export function saveInventoryState(state) {
+  safeWriteJSON(KEYS.INVENTORY, { ...state, schemaVersion: 1 });
+  return state;
+}
+
+export function getSoundSettings() {
+  const data = safeReadJSON(KEYS.SOUND_SETTINGS, {});
+  return { ...DEFAULT_SOUND_SETTINGS, ...(data && typeof data === 'object' ? data : {}) };
+}
+
+export function saveSoundSettings(partial) {
+  const next = { ...getSoundSettings(), ...partial };
+  safeWriteJSON(KEYS.SOUND_SETTINGS, next);
+  return next;
+}
+
+export function getMistakeHistory() {
+  const list = safeReadJSON(KEYS.MISTAKE_HISTORY, []);
+  return Array.isArray(list) ? list : [];
+}
+
+export function appendMistakeRecord(mistake) {
+  const list = getMistakeHistory();
+  const next = [mistake, ...list].slice(0, 300);
+  safeWriteJSON(KEYS.MISTAKE_HISTORY, next);
+  return next;
+}
+
+export function clearMistakeHistory() {
+  safeWriteJSON(KEYS.MISTAKE_HISTORY, []);
+  return [];
+}
+
+export function getGameHistory() {
+  const list = safeReadJSON(KEYS.GAME_HISTORY, []);
+  return Array.isArray(list) ? list : [];
+}
+
+export function saveGameRun(run) {
+  const list = getGameHistory();
+  const next = [run, ...list].slice(0, 100);
+  safeWriteJSON(KEYS.GAME_HISTORY, next);
+  return next;
+}
+
+export { KEYS };
