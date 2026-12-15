@@ -5,11 +5,17 @@ import { useGamificationContext } from '../context/GamificationContext';
 import { ACHIEVEMENT_CATEGORIES, RARITY_CONFIG } from '../data/achievements/badges';
 import { AchievementCard } from '../components/gamification/AchievementCard';
 import { MonthlyBadgesSection } from '../components/gamification/MonthlyBadgesSection';
+import { BannerStrip } from '../components/art/BannerStrip';
+import { Art } from '../components/art/Art';
+import { useApp } from '../context/AppContext';
+import { canShowSticker } from '../utils/artworkPolicy';
 import { Modal, PageHeader, Card } from '../components/ui';
 
 const RARITY_FILTERS = ['All', 'Common', 'Rare', 'Epic', 'Legendary', 'Mythic'];
 
 export function AchievementsPage() {
+  const { settings } = useApp();
+  const showStickers = canShowSticker(settings?.artworkLevel || 'full');
   const { achievements, unlockedCount, totalCount } = useAchievements();
   const { monthlyStatus, monthlyBadgesState } = useGamificationContext();
 
@@ -60,51 +66,55 @@ export function AchievementsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Achievements & Monthly Badges"
-        subtitle={`${unlockedCount} of ${totalCount} achievements (${completionPct}%) • ${totalAchievementXp.toLocaleString()} XP earned from badges`}
-        icon={Trophy}
-        iconClassName="text-amber-400"
-        actions={
-          <div
-            className="inline-flex items-center gap-1 rounded-xl p-1 border"
-            style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
-            role="tablist"
-            aria-label="Badge collection views"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewTab === 'achievements'}
-              onClick={() => setViewTab('achievements')}
-              className="min-h-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer"
-              style={{
-                backgroundColor: viewTab === 'achievements' ? 'var(--kp-bg-elevated)' : 'transparent',
-                color: viewTab === 'achievements' ? 'var(--kp-accent)' : 'var(--kp-text-muted)',
-              }}
-            >
-              <Trophy className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Achievements ({totalCount})</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewTab === 'monthly'}
-              onClick={() => setViewTab('monthly')}
-              className="min-h-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer"
-              style={{
-                backgroundColor: viewTab === 'monthly' ? 'var(--kp-bg-elevated)' : 'transparent',
-                color: viewTab === 'monthly' ? 'var(--kp-accent)' : 'var(--kp-text-muted)',
-              }}
-            >
-              <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>
-                Monthly ({monthlyStatus?.earnedCount || 0}/{monthlyStatus?.totalCount || 10})
-              </span>
-            </button>
-          </div>
-        }
-      />
+      <BannerStrip bannerId="banner.stars" heightClass="min-h-28 sm:min-h-32 py-4">
+        <div className="w-full">
+          <PageHeader
+            title="Achievements & Monthly Badges"
+            subtitle={`${unlockedCount} of ${totalCount} achievements (${completionPct}%) • ${totalAchievementXp.toLocaleString()} XP earned from badges`}
+            icon={Trophy}
+            iconClassName="text-amber-400"
+            actions={
+              <div
+                className="inline-flex items-center gap-1 rounded-xl p-1 border"
+                style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
+                role="tablist"
+                aria-label="Badge collection views"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewTab === 'achievements'}
+                  onClick={() => setViewTab('achievements')}
+                  className="min-h-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer"
+                  style={{
+                    backgroundColor: viewTab === 'achievements' ? 'var(--kp-bg-elevated)' : 'transparent',
+                    color: viewTab === 'achievements' ? 'var(--kp-accent)' : 'var(--kp-text-muted)',
+                  }}
+                >
+                  <Trophy className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Achievements ({totalCount})</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewTab === 'monthly'}
+                  onClick={() => setViewTab('monthly')}
+                  className="min-h-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer"
+                  style={{
+                    backgroundColor: viewTab === 'monthly' ? 'var(--kp-bg-elevated)' : 'transparent',
+                    color: viewTab === 'monthly' ? 'var(--kp-accent)' : 'var(--kp-text-muted)',
+                  }}
+                >
+                  <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>
+                    Monthly ({monthlyStatus?.earnedCount || 0}/{monthlyStatus?.totalCount || 10})
+                  </span>
+                </button>
+              </div>
+            }
+          />
+        </div>
+      </BannerStrip>
 
       {viewTab === 'monthly' ? (
         <MonthlyBadgesSection
@@ -115,24 +125,34 @@ export function AchievementsPage() {
         <div className="space-y-5">
           {/* Summary + Recent Unlocks */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <Card className="lg:col-span-5 p-4 space-y-2.5">
-              <div className="flex items-center justify-between text-xs font-bold">
-                <span style={{ color: 'var(--kp-text-muted)' }}>Overall Completion</span>
-                <span style={{ color: 'var(--kp-accent)' }}>
-                  {unlockedCount} / {totalCount} ({completionPct}%)
-                </span>
-              </div>
-              <div
-                className="h-2.5 w-full rounded-full overflow-hidden"
-                style={{ backgroundColor: 'var(--kp-bg-subtle)' }}
-              >
-                <div
-                  className="h-full rounded-full transition-all duration-300"
-                  style={{ width: `${completionPct}%`, backgroundColor: 'var(--kp-accent)' }}
+            <Card className="lg:col-span-5 p-4 flex items-center gap-3.5">
+              {showStickers && (
+                <Art
+                  id="sticker.trophy"
+                  decorative
+                  style={{ height: 56, width: 56 }}
+                  className="object-contain shrink-0 select-none"
                 />
-              </div>
-              <div className="text-xs font-semibold" style={{ color: 'var(--kp-text-soft)' }}>
-                Total Achievement XP Earned: <strong style={{ color: 'var(--kp-text)' }}>{totalAchievementXp.toLocaleString()} XP</strong>
+              )}
+              <div className="min-w-0 flex-1 space-y-2.5">
+                <div className="flex items-center justify-between text-xs font-bold">
+                  <span style={{ color: 'var(--kp-text-muted)' }}>Overall Completion</span>
+                  <span style={{ color: 'var(--kp-accent)' }}>
+                    {unlockedCount} / {totalCount} ({completionPct}%)
+                  </span>
+                </div>
+                <div
+                  className="h-2.5 w-full rounded-full overflow-hidden"
+                  style={{ backgroundColor: 'var(--kp-bg-subtle)' }}
+                >
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{ width: `${completionPct}%`, backgroundColor: 'var(--kp-accent)' }}
+                  />
+                </div>
+                <div className="text-xs font-semibold" style={{ color: 'var(--kp-text-soft)' }}>
+                  Total Achievement XP Earned: <strong style={{ color: 'var(--kp-text)' }}>{totalAchievementXp.toLocaleString()} XP</strong>
+                </div>
               </div>
             </Card>
 

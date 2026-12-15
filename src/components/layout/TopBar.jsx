@@ -1,9 +1,9 @@
 import { useNavigate } from 'react-router-dom';
 import { Menu, Search, HelpCircle, Compass } from 'lucide-react';
 import { useGamificationContext } from '../../context/GamificationContext';
-import { AnimeMascot } from '../common/AnimeMascot';
 import { ThemeSwitcher } from '../common/ThemeSwitcher';
 import { RankEmblem } from '../gamification/RankEmblem';
+import { KeyPilotLogo } from '../brand/KeyPilotLogo';
 
 export function TopBar({
   currentLabel,
@@ -20,8 +20,8 @@ export function TopBar({
     <header
       className="sticky top-0 z-30 flex items-center justify-between gap-2 px-4 sm:px-6 lg:px-8 border-b backdrop-blur-md"
       style={{
-        backgroundColor: 'var(--kp-bg-elevated)',
-        borderColor: 'var(--kp-border)',
+        backgroundColor: 'var(--kp-glass-bg-strong)',
+        borderColor: 'var(--kp-glass-border)',
         paddingTop: 'var(--kp-topbar-py)',
         paddingBottom: 'var(--kp-topbar-py)',
       }}
@@ -47,8 +47,7 @@ export function TopBar({
           onClick={() => navigate('/')}
           className="lg:hidden flex items-center gap-2 min-w-0 cursor-pointer"
         >
-          <AnimeMascot size={30} />
-          <span className="text-sm font-extrabold truncate">KeyPilot</span>
+          <KeyPilotLogo variant="compact" />
         </button>
 
         <div className="hidden lg:flex items-center gap-2 text-sm font-bold truncate">

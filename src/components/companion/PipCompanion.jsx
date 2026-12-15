@@ -17,7 +17,7 @@ export function PipCompanion({
   message = '',
   title = 'Pip',
   badgeText = null,
-  size = 64,
+  size = 104,
   variant = 'auto',
   priority = false,
   decorativeArt = false,
@@ -29,11 +29,7 @@ export function PipCompanion({
 
   return (
     <div
-      className={`rounded-2xl border p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${className}`}
-      style={{
-        backgroundColor: 'var(--kp-bg-subtle)',
-        borderColor: 'var(--kp-border)',
-      }}
+      className={`kp-glass-panel rounded-2xl border p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 ${className}`}
     >
       <div className="flex items-center gap-3 min-w-0 flex-1">
         <CharacterDisplay

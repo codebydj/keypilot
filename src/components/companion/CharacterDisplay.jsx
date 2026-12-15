@@ -7,11 +7,11 @@ import {
 } from '../../data/companion/companionAssets';
 
 const SIZE_TO_PX = {
-  xs: 44,
-  sm: 64,
-  md: 84,
-  lg: 108,
-  xl: 136,
+  xs: 64,
+  sm: 88,
+  md: 120,
+  lg: 156,
+  xl: 196,
 };
 
 export function resolveCharacterHeightPx(size) {
@@ -93,10 +93,12 @@ export function CharacterDisplay({
     />
   );
 
+  const displayClass = /\bhidden\b/.test(className) ? '' : 'inline-flex';
+
   if (!framed) {
     return (
       <div
-        className={`inline-flex items-end justify-center shrink-0 overflow-hidden ${className}`}
+        className={`${displayClass} items-end justify-center shrink-0 overflow-hidden ${className}`}
         style={{ height: heightPx }}
       >
         {artEl}
@@ -106,7 +108,7 @@ export function CharacterDisplay({
 
   return (
     <div
-      className={`inline-flex items-end justify-center rounded-2xl border px-1.5 pt-1 shrink-0 overflow-hidden ${className}`}
+      className={`${displayClass} items-end justify-center rounded-2xl border px-1.5 pt-1 shrink-0 overflow-hidden ${className}`}
       style={{
         height: heightPx,
         backgroundColor: 'var(--kp-bg-subtle)',

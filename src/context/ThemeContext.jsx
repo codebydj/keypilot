@@ -196,7 +196,11 @@ export function ThemeProvider({ children }) {
 
   useEffect(() => {
     applyThemeToDOM(theme);
-    return preloadActiveThemeScene(theme);
+    const s = getSettings();
+    if (s.artworkLevel === 'full') {
+      return preloadActiveThemeScene(theme);
+    }
+    return undefined;
   }, [theme]);
 
   const syncScheduledTheme = useCallback((overrideSettings = null) => {

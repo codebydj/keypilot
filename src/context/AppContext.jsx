@@ -130,6 +130,11 @@ export function AppProvider({ children }) {
     return () => window.removeEventListener('resize', apply);
   }, [settings.density]);
 
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.dataset.artwork = settings.artworkLevel || 'full';
+  }, [settings.artworkLevel]);
+
   const recordSession = useCallback((session) => {
     flushPendingKeyStatsSync();
     const updated = saveSession(session);

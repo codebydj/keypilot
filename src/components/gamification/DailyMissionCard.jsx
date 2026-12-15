@@ -4,9 +4,8 @@ export function DailyMissionCard({ mission, onClaim, compact = false }) {
   if (compact) {
     return (
       <div
-        className="rounded-xl border px-3 py-2 flex items-center justify-between gap-2.5"
+        className="kp-glass-subtle rounded-xl border px-3 py-2 flex items-center justify-between gap-2.5"
         style={{
-          backgroundColor: 'var(--kp-bg-subtle)',
           borderColor: mission.completed ? 'var(--kp-border-strong)' : 'var(--kp-border)',
         }}
       >
@@ -59,9 +58,8 @@ export function DailyMissionCard({ mission, onClaim, compact = false }) {
 
   return (
     <div
-      className="rounded-2xl border p-4 space-y-2.5"
+      className="kp-glass-panel rounded-2xl border p-4 space-y-2.5"
       style={{
-        backgroundColor: 'var(--kp-bg-elevated)',
         borderColor: mission.completed ? 'var(--kp-border-strong)' : 'var(--kp-border)',
       }}
     >

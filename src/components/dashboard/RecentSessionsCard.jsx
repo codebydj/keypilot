@@ -1,18 +1,15 @@
 import { Clock, Zap } from 'lucide-react';
+import { Card } from '../ui';
 import { formatDuration } from '../../utils/typingMetrics';
 import { CharacterDisplay } from '../companion/CharacterDisplay';
 import { pickPipDialogue } from '../../data/companion/dialogue';
 
 export function RecentSessionsCard({ sessions, onStartPractice }) {
   return (
-    <section
+    <Card
+      as="section"
       aria-label="Recent practice sessions"
-      className="rounded-2xl border p-5 space-y-4"
-      style={{
-        backgroundColor: 'var(--kp-bg-elevated)',
-        borderColor: 'var(--kp-border)',
-        boxShadow: 'var(--kp-shadow)',
-      }}
+      className="p-5 space-y-4"
     >
       <div className="flex items-center justify-between">
         <h2 className="text-base font-bold">Recent Practice Sessions</h2>
@@ -26,7 +23,8 @@ export function RecentSessionsCard({ sessions, onStartPractice }) {
           <CharacterDisplay
             character="spot"
             expression="empty-sessions"
-            size={104}
+            size={136}
+            variant="main"
             framed={false}
             className="mx-auto"
           />
@@ -80,6 +78,6 @@ export function RecentSessionsCard({ sessions, onStartPractice }) {
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }

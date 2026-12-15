@@ -17,6 +17,7 @@ import {
 import { summarizeMistakes, buildMistakeReplayPassage } from '../utils/mistakeReplay';
 import { AnalyticsCharts } from '../components/analytics/AnalyticsCharts';
 import { WeeklyReviewCard } from '../components/analytics/WeeklyReviewCard';
+import { BannerStrip } from '../components/art/BannerStrip';
 import { ActivityCalendar } from '../components/gamification/ActivityCalendar';
 import { SpeedProfilePanel } from '../components/adaptive/SpeedProfilePanel';
 import { useTypingEngine } from '../hooks/useTypingEngine';
@@ -90,38 +91,42 @@ export function AnalyticsPage() {
 
   return (
     <div className="kp-density-stack">
-      <PageHeader
-        title="Typing Analytics"
-        subtitle="Real performance trends, activity consistency, and mistake replay from your local records."
-        icon={BarChart3}
-        actions={
-          <div
-            className="inline-flex flex-wrap items-center gap-1 rounded-xl p-1 border"
-            style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
-            role="group"
-            aria-label="Date range filter"
-          >
-            {ANALYTICS_RANGES.map((r) => {
-              const active = rangeId === r.id;
-              return (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => setRangeId(r.id)}
-                  aria-pressed={active}
-                  className="min-h-9 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
-                  style={{
-                    backgroundColor: active ? 'var(--kp-bg-elevated)' : 'transparent',
-                    color: active ? 'var(--kp-accent)' : 'var(--kp-text-muted)',
-                  }}
-                >
-                  {r.label}
-                </button>
-              );
-            })}
-          </div>
-        }
-      />
+      <BannerStrip bannerId="banner.aurora" heightClass="min-h-28 sm:min-h-32 py-4">
+        <div className="w-full">
+          <PageHeader
+            title="Typing Analytics"
+            subtitle="Real performance trends, activity consistency, and mistake replay from your local records."
+            icon={BarChart3}
+            actions={
+              <div
+                className="inline-flex flex-wrap items-center gap-1 rounded-xl p-1 border"
+                style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
+                role="group"
+                aria-label="Date range filter"
+              >
+                {ANALYTICS_RANGES.map((r) => {
+                  const active = rangeId === r.id;
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => setRangeId(r.id)}
+                      aria-pressed={active}
+                      className="min-h-9 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
+                      style={{
+                        backgroundColor: active ? 'var(--kp-bg-elevated)' : 'transparent',
+                        color: active ? 'var(--kp-accent)' : 'var(--kp-text-muted)',
+                      }}
+                    >
+                      {r.label}
+                    </button>
+                  );
+                })}
+              </div>
+            }
+          />
+        </div>
+      </BannerStrip>
 
       {/* Summary Cards First (5 cols on lg so all 10 fit in 2 compact rows above the fold) */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">

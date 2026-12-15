@@ -378,8 +378,8 @@ export function PassagesPage() {
               <CharacterDisplay
                 character={passages.length === 0 ? 'spot' : 'pip'}
                 expression={passages.length === 0 ? 'empty-passages' : 'thinking'}
-                size={passages.length === 0 ? 112 : 64}
-                variant={passages.length === 0 ? 'auto' : 'thumb'}
+                size={passages.length === 0 ? 136 : 96}
+                variant="main"
                 framed={false}
                 className="mx-auto"
               />

@@ -8,6 +8,7 @@ import {
 } from './timingMetrics.js';
 import { DEFAULT_ANIMAL_RANK_STATE } from './animalRank.js';
 import { DEFAULT_MONTHLY_BADGES_STATE } from './gamification/monthlyBadgeEngine.js';
+import { isReducedDataPreferred } from './artworkPolicy.js';
 
 export const SESSION_IDB_THRESHOLD = 500;
 export const PASSAGE_IDB_COUNT_THRESHOLD = 15;
@@ -64,6 +65,7 @@ export const DEFAULT_SETTINGS = {
   showFingerHints: true,
   showOnScreenKeyboard: 'auto', // 'auto' | 'on' | 'off'
   visualEffects: 'full', // 'full' | 'reduced' | 'off'
+  artworkLevel: 'full', // 'full' | 'minimal' | 'off'
   density: 'auto', // 'auto' | 'compact' | 'comfortable'
   stopOnError: false,
   caretStyle: 'underline', // 'underline' | 'block' | 'line'
@@ -267,6 +269,16 @@ export function getSettings() {
   }
   if (!['full', 'reduced', 'off'].includes(merged.visualEffects)) {
     merged.visualEffects = 'full';
+  }
+  const hasExplicitArtwork =
+    saved &&
+    typeof saved === 'object' &&
+    !Array.isArray(saved) &&
+    Object.prototype.hasOwnProperty.call(saved, 'artworkLevel');
+  if (!hasExplicitArtwork && isReducedDataPreferred()) {
+    merged.artworkLevel = 'minimal';
+  } else if (!['full', 'minimal', 'off'].includes(merged.artworkLevel)) {
+    merged.artworkLevel = 'full';
   }
   if (typeof merged.backupReminderEnabled !== 'boolean') {
     merged.backupReminderEnabled = true;

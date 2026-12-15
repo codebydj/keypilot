@@ -2,9 +2,11 @@ import { useState, useMemo } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Lock, Unlock, CheckCircle2, Map, LayoutGrid } from 'lucide-react';
 import { CURRICULUM_SECTIONS, getStagesBySection, isStageUnlocked } from '../../data/curriculum';
+import { getBannerIdForChapter } from '../../data/art/artManifest';
 import { computeSectionProgress } from '../../utils/curriculumMetrics';
 import { resolveStageDifficultyTier } from '../../utils/lessonPresentation';
 import { pickContextualDialogue } from '../../data/companion/dialogue';
+import { BannerStrip } from '../art/BannerStrip';
 import { HanaCompanion } from '../companion/HanaCompanion';
 import { PipCompanion } from '../companion/PipCompanion';
 import { AcademyStageCard } from './AcademyStageCard';
@@ -117,6 +119,7 @@ export function CurriculumSection({
           const isSelected = sec.id === activeSection.id;
           const isCurrent = sec.id === currentSectionId;
           const isChapterDone = prog.total > 0 && prog.completed >= prog.total;
+          const bannerId = getBannerIdForChapter(idx + 1);
           const tier = resolveStageDifficultyTier({
             difficulty: sec.difficulty,
             stageNumber: sec.startStage,
@@ -128,42 +131,53 @@ export function CurriculumSection({
               type="button"
               onClick={() => handleSelectSection(sec.id)}
               aria-pressed={isSelected}
-              className={`text-left rounded-2xl border p-4 transition-all cursor-pointer space-y-2 relative ${
-                sectionUnlocked ? '' : 'opacity-70'
-              }`}
-              style={{
-                backgroundColor: 'var(--kp-bg-elevated)',
-                borderColor: isSelected || isCurrent ? 'var(--kp-accent)' : 'var(--kp-border)',
-                boxShadow: isSelected ? '0 0 0 2px var(--kp-accent)' : 'var(--kp-shadow)',
-              }}
+              className={`text-left p-3.5 transition-all cursor-pointer space-y-2.5 relative overflow-hidden ${
+                isCurrent || isSelected ? 'kp-glass-hero' : 'kp-glass-panel'
+              } ${sectionUnlocked ? '' : 'opacity-80'}`}
             >
-              <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
-                <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--kp-accent)' }}>
+              <BannerStrip bannerId={bannerId} mode="chapter" quiet={!sectionUnlocked} heightClass="h-24">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-bold w-full">
                   <span
-                    className="w-5 h-5 rounded-full inline-flex items-center justify-center text-[10px] font-extrabold border"
+                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full backdrop-blur-sm border"
                     style={{
-                      backgroundColor: isChapterDone
-                        ? 'var(--kp-success)'
-                        : isCurrent
-                        ? 'var(--kp-accent)'
-                        : 'var(--kp-bg-subtle)',
-                      borderColor: 'var(--kp-border)',
-                      color: isChapterDone || isCurrent ? 'var(--kp-accent-contrast)' : 'var(--kp-accent)',
+                      backgroundColor: 'var(--kp-glass-bg-strong)',
+                      borderColor: 'var(--kp-glass-border)',
+                      color: 'var(--kp-accent)',
                     }}
                   >
-                    {isChapterDone ? <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> : idx + 1}
+                    <span
+                      className="w-5 h-5 rounded-full inline-flex items-center justify-center text-[10px] font-extrabold border"
+                      style={{
+                        backgroundColor: isChapterDone
+                          ? 'var(--kp-success)'
+                          : isCurrent
+                          ? 'var(--kp-accent)'
+                          : 'var(--kp-bg-subtle)',
+                        borderColor: 'var(--kp-border)',
+                        color: isChapterDone || isCurrent ? 'var(--kp-accent-contrast)' : 'var(--kp-accent)',
+                      }}
+                    >
+                      {isChapterDone ? <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> : idx + 1}
+                    </span>
+                    <span>{sec.rangeLabel}</span>
                   </span>
-                  <span>{sec.rangeLabel}</span>
-                </span>
-                <span className="inline-flex items-center gap-1" style={{ color: 'var(--kp-text-soft)' }}>
-                  {sectionUnlocked ? (
-                    <Unlock className="w-3 h-3" aria-hidden="true" />
-                  ) : (
-                    <Lock className="w-3 h-3" aria-hidden="true" />
-                  )}
-                  <DifficultyBadge tier={tier} />
-                </span>
-              </div>
+                  <span
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full backdrop-blur-sm border"
+                    style={{
+                      backgroundColor: 'var(--kp-glass-bg-strong)',
+                      borderColor: 'var(--kp-glass-border)',
+                      color: 'var(--kp-text-soft)',
+                    }}
+                  >
+                    {sectionUnlocked ? (
+                      <Unlock className="w-3 h-3" aria-hidden="true" />
+                    ) : (
+                      <Lock className="w-3 h-3" aria-hidden="true" />
+                    )}
+                    <DifficultyBadge tier={tier} />
+                  </span>
+                </div>
+              </BannerStrip>
 
               <div className="flex items-center justify-between gap-2">
                 <div className="text-sm font-extrabold leading-snug">{sec.title}</div>
@@ -207,8 +221,8 @@ export function CurriculumSection({
         {activeChapterCompleted && (
           <HanaCompanion
             expression="celebrate"
-            size="xs"
-            variant="thumb"
+            size={96}
+            variant="main"
             title="Chapter Mastered"
             badgeText="Complete"
             message={pickContextualDialogue('chapter_complete', {
@@ -221,8 +235,8 @@ export function CurriculumSection({
         {!activeSectionUnlocked && (
           <PipCompanion
             expression="thinking"
-            size={48}
-            variant="thumb"
+            size={84}
+            variant="main"
             title="Pip • Unlock Info"
             badgeText="Chapter Locked"
             message={pickContextualDialogue('locked_stage', {

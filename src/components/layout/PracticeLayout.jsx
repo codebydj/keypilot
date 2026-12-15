@@ -23,6 +23,7 @@ import { useMotion } from '../../hooks/useMotion';
 import { effectsBus } from '../effects/effectsBus';
 import { flushAllDeferredPersistenceSync } from '../../utils/deferredPersistence';
 import { loadResultPage } from '../../utils/prefetchResult';
+import { CharacterDisplay } from '../companion/CharacterDisplay';
 import { Modal } from '../ui/Modal';
 
 export function PracticeLayout({
@@ -512,6 +513,23 @@ export function PracticeLayout({
         maxWidth="max-w-sm"
       >
         <div className="space-y-2.5">
+          <div
+            className="flex items-center gap-3 rounded-xl border px-3 py-2"
+            style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
+          >
+            <CharacterDisplay
+              character="hana"
+              expression="idle"
+              size={72}
+              variant="thumb"
+              decorative
+              framed={false}
+            />
+            <p className="text-xs font-semibold leading-snug" style={{ color: 'var(--kp-text-muted)' }}>
+              Paused cleanly. Adjust typing preferences below or resume whenever you are ready.
+            </p>
+          </div>
+
           <button
             type="button"
             onClick={closePauseMenuAndResume}

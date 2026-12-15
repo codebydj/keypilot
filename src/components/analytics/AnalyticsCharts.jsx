@@ -11,24 +11,26 @@ import {
   CartesianGrid,
   Tooltip,
 } from 'recharts';
+import { Art } from '../art/Art';
 
 function ChartCard({ title, emptyText, isEmpty, children }) {
   return (
     <div
-      className="rounded-2xl border p-5 space-y-3"
-      style={{
-        backgroundColor: 'var(--kp-bg-elevated)',
-        borderColor: 'var(--kp-border)',
-        boxShadow: 'var(--kp-shadow)',
-      }}
+      className="kp-glass-panel rounded-2xl border p-5 space-y-3"
     >
       <h3 className="text-sm font-bold">{title}</h3>
       {isEmpty ? (
         <div
-          className="h-56 flex items-center justify-center text-xs text-center px-4"
+          className="h-56 flex flex-col items-center justify-center gap-3 text-xs text-center px-4"
           style={{ color: 'var(--kp-text-muted)' }}
         >
-          {emptyText}
+          <Art
+            id="spot.empty-sessions"
+            decorative
+            style={{ height: 92, width: 'auto', maxWidth: '100%' }}
+            className="object-contain select-none opacity-95"
+          />
+          <span>{emptyText}</span>
         </div>
       ) : (
         <div className="h-56 w-full">{children}</div>

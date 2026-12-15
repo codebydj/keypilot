@@ -5,16 +5,19 @@ export function Card({
   className = '',
   style = {},
   as = 'div',
+  level = 'flat', // 'flat' | 'raised' | 'hero'
   interactive = false,
   ...props
 }) {
   const prefersReducedMotion = useReducedMotion();
+  const levelClass =
+    level === 'hero'
+      ? 'kp-glass-hero'
+      : level === 'raised'
+      ? 'kp-glass-raised'
+      : 'kp-glass-panel';
+
   const baseStyle = {
-    backgroundColor: 'var(--kp-bg-elevated)',
-    borderColor: 'var(--kp-border-strong)',
-    borderWidth: 'var(--kp-outline-width)',
-    borderRadius: 'var(--kp-radius-card)',
-    boxShadow: 'var(--kp-offset-shadow)',
     ...style,
   };
 
@@ -25,7 +28,7 @@ export function Card({
         whileHover={{ y: -2, scale: 1.008 }}
         whileTap={{ y: 1, scale: 0.99 }}
         transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-        className={`border-solid transition-colors kp-tilt-card ${className}`}
+        className={`${levelClass} border-solid transition-colors kp-tilt-card ${className}`}
         style={baseStyle}
         {...props}
       >
@@ -37,7 +40,7 @@ export function Card({
   const Component = as;
   return (
     <Component
-      className={`border-solid transition-colors ${className}`}
+      className={`${levelClass} border-solid transition-colors ${className}`}
       style={baseStyle}
       {...props}
     >

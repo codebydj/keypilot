@@ -6,6 +6,7 @@ import { SYMBOL_DRILLS, PROGRAMMER_SNIPPETS } from '../data/programmer/programme
 import { getSymbolComboGuide } from '../data/keyboard/fingerMapping';
 import { PageHeader, Card, Badge, StatTile } from '../components/ui';
 import { PassageRunner } from '../components/passages/PassageRunner';
+import { PipCompanion } from '../components/companion/PipCompanion';
 
 const LEVEL_FILTERS = [
   { id: 'all', label: 'All Levels' },
@@ -146,6 +147,15 @@ export function ProgrammerPage() {
           sub="Across code sessions"
         />
       </div>
+
+      <PipCompanion
+        expression="alert"
+        title="Pip • Code Tip"
+        badgeText="Brackets & Tab"
+        message="Use Tab to indent code blocks cleanly and watch your opposite pinky for Shift combos like {}, [] and =>."
+        size={104}
+        variant="main"
+      />
 
       {/* Mode Tabs */}
       <div

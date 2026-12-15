@@ -27,6 +27,8 @@ import { soundManager } from '../utils/soundManager';
 import { buildMistakeReplayPassage, summarizeMistakes } from '../utils/mistakeReplay';
 import { useTypingEngine } from '../hooks/useTypingEngine';
 import { CharacterDisplay } from '../components/companion/CharacterDisplay';
+import { Art } from '../components/art/Art';
+import { canShowSticker } from '../utils/artworkPolicy';
 import { BreakReminderBanner } from '../components/common/BreakReminderBanner';
 import { AnimalRankCard } from '../components/animal/AnimalRankCard';
 import { AnimalRankUpModal } from '../components/animal/AnimalRankUpModal';
@@ -320,294 +322,283 @@ export function ResultPage({ routeContext }) {
     navigation,
   } = payload;
 
+  const showStickers = canShowSticker(settings?.artworkLevel || 'full');
+  const celebrationSticker =
+    passed && (isPersonalBest || stars >= 5)
+      ? 'sticker.trophy'
+      : passed && stars >= 3
+      ? 'sticker.stars'
+      : null;
+
   return (
     <div
       className="min-h-dvh md:h-dvh md:overflow-hidden flex items-center justify-center px-3 sm:px-6 py-3 sm:py-4"
-      style={{ backgroundColor: 'var(--kp-bg-base)' }}
+      style={{ background: 'var(--kp-hero-gradient), var(--kp-bg)' }}
     >
-      <div className="w-full max-w-4xl space-y-3 sm:space-y-3.5">
+      <div className="w-full max-w-5xl space-y-3">
         <BreakReminderBanner />
-        <Card className="p-4 sm:p-6 space-y-3.5 sm:space-y-4">
-          {/* Header Row: Context Badge + Headline + 5 Stars + Score */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {badgeLabel && <Badge>{badgeLabel}</Badge>}
-                {xp?.amount > 0 && <Badge color="var(--kp-success)">+{xp.amount} XP</Badge>}
-                {xp?.leveledUp && (
-                  <Badge color="var(--kp-accent)">Level {xp.levelAfter}!</Badge>
-                )}
-                {isPersonalBest && (
-                  <span className={prefersReducedMotion ? 'inline-block' : 'inline-block kp-star-pop'}>
-                    <Badge color="var(--kp-accent-pink)">New Personal Best!</Badge>
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                {passed ? (
-                  <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" aria-hidden="true" />
-                ) : (
-                  <AlertCircle className="w-5 h-5 text-rose-500 shrink-0" aria-hidden="true" />
-                )}
-                <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight truncate">
-                  {headline}
-                </h1>
-              </div>
-              <p className="text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--kp-text-muted)' }}>
-                {title}
-                {subtitle ? ` — ${subtitle}` : ''}
-              </p>
-            </div>
+        <Card level="hero" className="p-4 sm:p-5">
+          <div className="flex flex-col md:flex-row gap-4 sm:gap-5 items-stretch">
+            {/* Main Results Column */}
+            <div className="flex-1 min-w-0 space-y-3">
+              {/* Header Row: Context Badge + Headline + 5 Stars + Score */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {badgeLabel && <Badge>{badgeLabel}</Badge>}
+                    {xp?.amount > 0 && <Badge color="var(--kp-success)">+{xp.amount} XP</Badge>}
+                    {xp?.leveledUp && (
+                      <Badge color="var(--kp-accent)">Level {xp.levelAfter}!</Badge>
+                    )}
+                    {isPersonalBest && (
+                      <span className={prefersReducedMotion ? 'inline-block' : 'inline-block kp-star-pop'}>
+                        <Badge color="var(--kp-accent-pink)">New Personal Best!</Badge>
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {passed ? (
+                      <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <AlertCircle className="w-5 h-5 text-rose-500 shrink-0" aria-hidden="true" />
+                    )}
+                    <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight truncate">
+                      {headline}
+                    </h1>
+                  </div>
+                  <p className="text-xs sm:text-sm font-semibold truncate" style={{ color: 'var(--kp-text-muted)' }}>
+                    {title}
+                    {subtitle ? ` — ${subtitle}` : ''}
+                  </p>
+                </div>
 
-            {/* Stars & Score */}
-            <div className="flex items-center gap-4 shrink-0">
-              <div className="flex items-center gap-1" aria-label={`${stars} out of 5 stars`}>
-                {[1, 2, 3, 4, 5].map((n) => {
-                  const earned = n <= stars;
-                  return (
+                {/* Stars & Score */}
+                <div className="flex items-center gap-3.5 shrink-0">
+                  <div className="flex items-center gap-1" aria-label={`${stars} out of 5 stars`}>
+                    {[1, 2, 3, 4, 5].map((n) => {
+                      const earned = n <= stars;
+                      return (
+                        <div
+                          key={n}
+                          className={prefersReducedMotion ? '' : 'kp-star-pop'}
+                          style={prefersReducedMotion ? undefined : { animationDelay: `${n * 55}ms` }}
+                        >
+                          <Star
+                            className={`w-5 h-5 sm:w-6 sm:h-6 ${
+                              earned ? 'text-amber-400 fill-amber-400' : 'opacity-20'
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="text-right">
                     <div
-                      key={n}
-                      className={prefersReducedMotion ? '' : 'kp-star-pop'}
-                      style={prefersReducedMotion ? undefined : { animationDelay: `${n * 55}ms` }}
+                      className="text-[10px] font-bold uppercase tracking-widest"
+                      style={{ color: 'var(--kp-text-soft)' }}
                     >
-                      <Star
-                        className={`w-6 h-6 sm:w-7 sm:h-7 ${
-                          earned ? 'text-amber-400 fill-amber-400' : 'opacity-20'
-                        }`}
-                        aria-hidden="true"
-                      />
+                      Score
                     </div>
-                  );
-                })}
-              </div>
-              <div className="text-right">
-                <div
-                  className="text-[10px] font-bold uppercase tracking-widest"
-                  style={{ color: 'var(--kp-text-soft)' }}
-                >
-                  Score
-                </div>
-                <div className="text-2xl sm:text-3xl font-extrabold font-mono-typing bg-gradient-to-r from-pink-500 via-purple-500 to-blue-500 bg-clip-text text-transparent">
-                  {Number(score || 0).toLocaleString()}
+                    <div className="text-2xl sm:text-3xl font-extrabold font-mono-typing bg-gradient-to-r from-pink-500 via-purple-500 to-blue-500 bg-clip-text text-transparent">
+                      {Number(score || 0).toLocaleString()}
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
 
-          {/* 3 Primary Performance Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
-            <div
-              className="rounded-2xl border p-3.5 space-y-1"
-              style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
-            >
-              <div className="flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--kp-text-soft)' }}>
-                <span>Speed</span>
-                <Gauge className="w-4 h-4 text-purple-500" aria-hidden="true" />
-              </div>
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-2xl font-extrabold font-mono-typing">{metrics.wpm} WPM</span>
-                <DeltaBadge value={deltas?.wpmDelta} label={deltas?.referenceLabel} />
-              </div>
-              <div className="text-[11px]" style={{ color: 'var(--kp-text-muted)' }}>
-                {requirements?.recommendedWpm
-                  ? `Target: ${requirements.recommendedWpm} WPM`
-                  : `${metrics.cpm} CPM`}
-              </div>
-            </div>
+              {/* 3 Primary Performance Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="kp-glass-subtle rounded-2xl p-3 space-y-1">
+                  <div className="flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--kp-text-soft)' }}>
+                    <span>Speed</span>
+                    <Gauge className="w-4 h-4 text-purple-500" aria-hidden="true" />
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-2xl font-extrabold font-mono-typing">{metrics.wpm} WPM</span>
+                    <DeltaBadge value={deltas?.wpmDelta} label={deltas?.referenceLabel} />
+                  </div>
+                  <div className="text-[11px]" style={{ color: 'var(--kp-text-muted)' }}>
+                    {requirements?.recommendedWpm
+                      ? `Target: ${requirements.recommendedWpm} WPM`
+                      : `${metrics.cpm} CPM`}
+                  </div>
+                </div>
 
-            <div
-              className="rounded-2xl border p-3.5 space-y-1"
-              style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
-            >
-              <div className="flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--kp-text-soft)' }}>
-                <span>Accuracy</span>
-                <CheckCircle2
-                  className={`w-4 h-4 ${
-                    requirements ? (requirements.metAccuracy ? 'text-emerald-500' : 'text-rose-500') : 'text-emerald-500'
-                  }`}
-                  aria-hidden="true"
-                />
-              </div>
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-2xl font-extrabold font-mono-typing">{metrics.accuracy}%</span>
-                <DeltaBadge value={deltas?.accuracyDelta} unit="%" label={deltas?.referenceLabel} />
-              </div>
-              <div className="text-[11px]" style={{ color: 'var(--kp-text-muted)' }}>
-                {requirements?.requiredAccuracy
-                  ? `Required: ${requirements.requiredAccuracy}%`
-                  : `${metrics.correctKeystrokes} ok • ${metrics.incorrectKeystrokes} err`}
-              </div>
-            </div>
+                <div className="kp-glass-subtle rounded-2xl p-3 space-y-1">
+                  <div className="flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--kp-text-soft)' }}>
+                    <span>Accuracy</span>
+                    <CheckCircle2
+                      className={`w-4 h-4 ${
+                        requirements ? (requirements.metAccuracy ? 'text-emerald-500' : 'text-rose-500') : 'text-emerald-500'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-2xl font-extrabold font-mono-typing">{metrics.accuracy}%</span>
+                    <DeltaBadge value={deltas?.accuracyDelta} unit="%" label={deltas?.referenceLabel} />
+                  </div>
+                  <div className="text-[11px]" style={{ color: 'var(--kp-text-muted)' }}>
+                    {requirements?.requiredAccuracy
+                      ? `Required: ${requirements.requiredAccuracy}%`
+                      : `${metrics.correctKeystrokes} ok • ${metrics.incorrectKeystrokes} err`}
+                  </div>
+                </div>
 
-            <div
-              className="rounded-2xl border p-3.5 space-y-1"
-              style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
-            >
-              <div className="flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--kp-text-soft)' }}>
-                <span>Time</span>
-                <Clock className="w-4 h-4 text-blue-500" aria-hidden="true" />
+                <div className="kp-glass-subtle rounded-2xl p-3 space-y-1">
+                  <div className="flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--kp-text-soft)' }}>
+                    <span>Time</span>
+                    <Clock className="w-4 h-4 text-blue-500" aria-hidden="true" />
+                  </div>
+                  <div className="text-2xl font-extrabold font-mono-typing">
+                    {formatDuration(metrics.elapsedSeconds)}
+                  </div>
+                  <div className="text-[11px]" style={{ color: 'var(--kp-text-muted)' }}>
+                    {extraStats?.label || `${metrics.totalKeystrokes} total keystrokes`}
+                  </div>
+                </div>
               </div>
-              <div className="text-2xl font-extrabold font-mono-typing">
-                {formatDuration(metrics.elapsedSeconds)}
-              </div>
-              <div className="text-[11px]" style={{ color: 'var(--kp-text-muted)' }}>
-                {extraStats?.label || `${metrics.totalKeystrokes} total keystrokes`}
-              </div>
-            </div>
-          </div>
 
-          {/* Badges + Mistyped Keys/Bigrams Row */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-            {/* Unlocked Badges / XP Summary */}
-            <div
-              className="rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-2 min-h-[54px]"
-              style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
-            >
-              <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                <Award className="w-4 h-4 shrink-0 text-amber-500" aria-hidden="true" />
-                {newBadges?.length > 0 ? (
-                  newBadges.map((b) => (
-                    <Badge key={b.id} color="var(--kp-accent)">
-                      <Sparkles className="w-3 h-3" aria-hidden="true" />
-                      {b.name} (+{b.xp} XP)
-                    </Badge>
-                  ))
-                ) : (
-                  <span className="text-xs font-semibold" style={{ color: 'var(--kp-text-muted)' }}>
-                    {xp?.reason ? `${xp.reason} (+${xp.amount} XP)` : `Error rate: ${metrics.errorPercentage}%`}
-                  </span>
-                )}
-              </div>
-            </div>
+              {/* Badges + Mistyped Keys/Bigrams Row */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                <div className="kp-glass-subtle rounded-xl px-3.5 py-2 flex items-center justify-between gap-2 min-h-[48px]">
+                  <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                    <Award className="w-4 h-4 shrink-0 text-amber-500" aria-hidden="true" />
+                    {newBadges?.length > 0 ? (
+                      newBadges.map((b) => (
+                        <Badge key={b.id} color="var(--kp-accent)">
+                          <Sparkles className="w-3 h-3" aria-hidden="true" />
+                          {b.name} (+{b.xp} XP)
+                        </Badge>
+                      ))
+                    ) : (
+                      <span className="text-xs font-semibold" style={{ color: 'var(--kp-text-muted)' }}>
+                        {xp?.reason ? `${xp.reason} (+${xp.amount} XP)` : `Error rate: ${metrics.errorPercentage}%`}
+                      </span>
+                    )}
+                  </div>
+                </div>
 
-            {/* Top 3 Mistyped Keys / Bigrams + Drill Action */}
-            <div
-              className="rounded-xl border px-3.5 py-2 flex items-center justify-between gap-2 min-h-[54px]"
-              style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
-            >
-              {topMistakes?.length > 0 ? (
-                <>
-                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                    <span className="text-[11px] font-bold shrink-0" style={{ color: 'var(--kp-text-soft)' }}>
-                      Needs focus:
-                    </span>
-                    {topMistakes.map((m) => (
-                      <span
-                        key={`${m.kind}_${m.target}`}
-                        className="px-2 py-0.5 rounded-lg border text-xs font-mono-typing font-bold"
+                <div className="kp-glass-subtle rounded-xl px-3.5 py-2 flex items-center justify-between gap-2 min-h-[48px]">
+                  {topMistakes?.length > 0 ? (
+                    <>
+                      <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                        <span className="text-[11px] font-bold shrink-0" style={{ color: 'var(--kp-text-soft)' }}>
+                          Needs focus:
+                        </span>
+                        {topMistakes.map((m) => (
+                          <span
+                            key={`${m.kind}_${m.target}`}
+                            className="px-2 py-0.5 rounded-lg border text-xs font-mono-typing font-bold"
+                            style={{
+                              backgroundColor: 'var(--kp-typing-incorrect-bg)',
+                              borderColor: 'var(--kp-danger)',
+                              color: 'var(--kp-typing-incorrect)',
+                            }}
+                          >
+                            {m.display} ({m.errors})
+                          </span>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleDrillMistakes}
+                        className="min-h-9 shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer"
                         style={{
-                          backgroundColor: 'var(--kp-typing-incorrect-bg)',
-                          borderColor: 'var(--kp-danger)',
-                          color: 'var(--kp-typing-incorrect)',
+                          backgroundColor: 'var(--kp-accent)',
+                          color: 'var(--kp-accent-contrast)',
                         }}
                       >
-                        {m.display} ({m.errors})
+                        <Target className="w-3.5 h-3.5" aria-hidden="true" />
+                        Drill these
+                      </button>
+                    </>
+                  ) : (
+                    <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--kp-success)' }}>
+                      <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      Zero mistyped keys this run!
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Animal Speed Rank Progress */}
+              <AnimalRankCard
+                status={animalReconcile.current}
+                historyState={animalReconcile.state}
+                previousRank={animalReconcile.previousRank}
+                achievedWpm={metrics?.wpm}
+                variant="compact"
+              />
+
+              {/* Disabled Primary Reason (if gated) */}
+              {navigation?.primary?.disabled && navigation.primary.disabledReason && (
+                <div
+                  className="kp-glass-subtle rounded-xl px-3 py-2 flex items-center gap-2 text-xs font-bold"
+                  style={{ color: 'var(--kp-text-muted)' }}
+                >
+                  <Lock className="w-3.5 h-3.5 shrink-0 text-rose-500" aria-hidden="true" />
+                  <span>{navigation.primary.disabledReason}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Right Celebratory Hana Column (150-210px Hana Showcase) */}
+            <div className="w-full md:w-52 lg:w-60 kp-glass-subtle rounded-2xl p-3.5 flex md:flex-col items-center justify-between md:justify-center gap-3 text-left md:text-center shrink-0 relative">
+              {showStickers && celebrationSticker && (
+                <Art
+                  id={celebrationSticker}
+                  decorative
+                  style={{ height: 48, width: 48 }}
+                  className="hidden md:block absolute top-2.5 right-2.5 object-contain select-none"
+                />
+              )}
+              <CharacterDisplay
+                character="hana"
+                expression={reaction?.expression || 'cheer'}
+                size={180}
+                variant="main"
+                priority
+                framed={false}
+                className="!h-[118px] md:!h-[180px]"
+                imgClassName="!h-full !w-auto"
+              />
+              {isStoryMode ? (
+                <button
+                  type="button"
+                  onClick={finishDialogue}
+                  className="flex-1 md:flex-initial text-left md:text-center cursor-pointer min-w-0 space-y-1"
+                  aria-label={isDialogueDone ? 'Story dialogue complete' : 'Tap to skip dialogue reveal'}
+                >
+                  <div className="flex items-center md:justify-center gap-2">
+                    <Badge>Hana</Badge>
+                    {!isDialogueDone && (
+                      <span className="text-[11px] font-bold inline-flex items-center gap-1" style={{ color: 'var(--kp-accent)' }}>
+                        <FastForward className="w-3 h-3" aria-hidden="true" />
+                        Skip
                       </span>
-                    ))}
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleDrillMistakes}
-                    className="min-h-9 shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer"
-                    style={{
-                      backgroundColor: 'var(--kp-accent)',
-                      color: 'var(--kp-accent-contrast)',
-                    }}
-                  >
-                    <Target className="w-3.5 h-3.5" aria-hidden="true" />
-                    Drill these
-                  </button>
-                </>
+                  <p className="text-xs font-bold leading-snug">
+                    <span ref={dialogueTextRef}>
+                      “{prefersReducedMotion ? storyDialogue : ''}”
+                    </span>
+                  </p>
+                </button>
               ) : (
-                <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--kp-success)' }}>
-                  <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  Zero mistyped keys this run!
+                <div className="flex-1 md:flex-initial min-w-0 space-y-1">
+                  <Badge>Hana • Instructor</Badge>
+                  <p className="text-xs font-semibold leading-snug" style={{ color: 'var(--kp-text-muted)' }}>
+                    {reaction?.lines?.join(' ')}
+                  </p>
                 </div>
               )}
             </div>
           </div>
 
-          {/* Reaction Strip: Compact 2-line default OR Ref-driven Visual Novel Story Mode */}
-          {isStoryMode ? (
-            <div
-              className="rounded-2xl border p-3 sm:p-3.5 flex items-center gap-3"
-              style={{ background: 'var(--kp-hero-gradient)', borderColor: 'var(--kp-border-strong)' }}
-            >
-              <CharacterDisplay
-                character="hana"
-                expression={reaction?.expression || 'cheer'}
-                size={64}
-                variant="thumb"
-                priority
-                framed={false}
-              />
-              <button
-                type="button"
-                onClick={finishDialogue}
-                className="flex-1 text-left cursor-pointer min-w-0"
-                aria-label={isDialogueDone ? 'Story dialogue complete' : 'Tap to skip dialogue reveal'}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <Badge>Hana • Flight Instructor</Badge>
-                  {!isDialogueDone && (
-                    <span className="text-[11px] font-bold inline-flex items-center gap-1" style={{ color: 'var(--kp-accent)' }}>
-                      <FastForward className="w-3 h-3" aria-hidden="true" />
-                      Skip
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs sm:text-sm font-bold leading-snug mt-1">
-                  <span ref={dialogueTextRef}>
-                    “{prefersReducedMotion ? storyDialogue : ''}”
-                  </span>
-                </p>
-              </button>
-            </div>
-          ) : (
-            <div
-              className="rounded-2xl border px-3.5 py-2.5 flex items-center gap-3"
-              style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
-            >
-              <CharacterDisplay
-                character="hana"
-                expression={reaction?.expression || 'cheer'}
-                size={56}
-                variant="thumb"
-                priority
-                framed={false}
-              />
-              <div className="min-w-0 text-xs sm:text-sm font-semibold leading-snug" style={{ color: 'var(--kp-text-muted)' }}>
-                {reaction?.lines?.join(' ')}
-              </div>
-            </div>
-          )}
-
-          {/* Animal Speed Rank Progress */}
-          <AnimalRankCard
-            status={animalReconcile.current}
-            historyState={animalReconcile.state}
-            previousRank={animalReconcile.previousRank}
-            achievedWpm={metrics?.wpm}
-            variant="compact"
-          />
-
-          {/* Disabled Primary Reason (if gated) */}
-          {navigation?.primary?.disabled && navigation.primary.disabledReason && (
-            <div
-              className="rounded-xl border px-3 py-2 flex items-center gap-2 text-xs font-bold"
-              style={{
-                backgroundColor: 'var(--kp-bg-subtle)',
-                borderColor: 'var(--kp-border)',
-                color: 'var(--kp-text-muted)',
-              }}
-            >
-              <Lock className="w-3.5 h-3.5 shrink-0 text-rose-500" aria-hidden="true" />
-              <span>{navigation.primary.disabledReason}</span>
-            </div>
-          )}
-
-          {/* Action Buttons */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+          {/* Action Buttons Footer */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 mt-3 border-t" style={{ borderColor: 'var(--kp-border)' }}>
             <div className="flex flex-wrap items-center gap-2">
               {navigation?.primary && (
                 <button

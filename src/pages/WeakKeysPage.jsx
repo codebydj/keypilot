@@ -271,8 +271,8 @@ export function WeakKeysPage() {
               },
               pipTipIdx
             )}
-            size={56}
-            variant="thumb"
+            size={108}
+            variant="main"
             onNextTip={() => setPipTipIdx((prev) => prev + 1)}
           />
 

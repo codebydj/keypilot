@@ -281,8 +281,8 @@ export function LessonDetailPage() {
           <CharacterDisplay
             character="hana"
             expression="worried"
-            size={84}
-            variant="thumb"
+            size={128}
+            variant="main"
             priority
             framed={false}
             className="mx-auto"

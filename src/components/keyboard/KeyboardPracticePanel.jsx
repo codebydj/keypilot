@@ -520,8 +520,8 @@ export function KeyboardPracticePanel() {
         title="Pip • Typing Guidance"
         badgeText="Posture & Technique"
         message={pickPipDialogue('keyboard_guidance', { seed: modeId }, pipTipIdx)}
-        size={56}
-        variant="thumb"
+        size={104}
+        variant="main"
         onNextTip={() => setPipTipIdx((prev) => prev + 1)}
       />
     </div>

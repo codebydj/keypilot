@@ -7,11 +7,11 @@ export function HanaCompanion({
   message = '',
   title = 'Hana',
   badgeText = null,
-  size = 'sm',
+  size = 'md',
   variant = 'auto',
   priority = false,
   decorativeArt = false,
-  framed = true,
+  framed = false,
   layout = 'strip', // 'strip' | 'compact' | 'inline'
   action = null,
   className = '',
@@ -54,7 +54,7 @@ export function HanaCompanion({
         <CharacterDisplay
           character="hana"
           expression={expression}
-          size={48}
+          size={68}
           variant="thumb"
           priority={priority}
           decorative={decorativeArt}
@@ -78,11 +78,7 @@ export function HanaCompanion({
 
   return (
     <div
-      className={`rounded-2xl border p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-3 ${className}`}
-      style={{
-        backgroundColor: 'var(--kp-bg-subtle)',
-        borderColor: 'var(--kp-border)',
-      }}
+      className={`kp-glass-subtle rounded-2xl border p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-3.5 ${className}`}
     >
       <div className="flex items-center gap-3 min-w-0 flex-1">
         <CharacterDisplay

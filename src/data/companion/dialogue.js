@@ -305,3 +305,48 @@ export function pickPipDialogue(contextKey, context = {}, rotationStep = 0) {
   return typeof entry === 'function' ? entry(context) : entry;
 }
 
+/**
+ * Resolves Dashboard hero Hana expression from live activity, time of day, and idle state.
+ */
+export function resolveDashboardHanaExpression({
+  mood = null,
+  sessions = [],
+  todayKey = '',
+  isMidPlan = false,
+  hour = new Date().getHours(),
+  isIdle60s = false,
+  avgAccuracy = 0,
+} = {}) {
+  const normalizedMood = MOOD_TO_EXPRESSION[mood] || mood;
+  if (normalizedMood === 'surprised') return 'surprised';
+  if (normalizedMood === 'celebrate') return 'celebrate';
+  if (hour >= 22 || hour < 5 || isIdle60s) return 'sleepy';
+
+  if (Array.isArray(sessions) && sessions.length > 0) {
+    const sorted = [...sessions].sort(
+      (a, b) => new Date(b?.completedAt || b?.createdAt || 0) - new Date(a?.completedAt || a?.createdAt || 0)
+    );
+    const latest = sorted[0];
+    const latestDate = latest?.completedAt || latest?.createdAt || null;
+    if (latestDate) {
+      const latestMs = new Date(latestDate).getTime();
+      if (Number.isFinite(latestMs)) {
+        const diffDays = Math.floor((Date.now() - latestMs) / (1000 * 60 * 60 * 24));
+        if (diffDays >= 2) return 'worried';
+      }
+      const latestDay = new Date(latestDate).toLocaleDateString('en-CA');
+      const latestAcc = Number(latest?.accuracy || 0);
+      if ((latestAcc > 0 && latestAcc < 82) || (avgAccuracy > 0 && latestAcc > 0 && latestAcc <= avgAccuracy - 8)) {
+        return 'worried';
+      }
+      if (isMidPlan) return 'focused';
+      if (todayKey && latestDay === todayKey) return 'cheer';
+    }
+  }
+
+  if (isMidPlan) return 'focused';
+  if (normalizedMood && HANA_EXPRESSIONS.includes(normalizedMood)) return normalizedMood;
+  return 'idle';
+}
+
+

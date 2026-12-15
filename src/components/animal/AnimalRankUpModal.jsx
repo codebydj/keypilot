@@ -2,6 +2,7 @@ import { ArrowRight, Sparkles } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Modal, Badge } from '../ui';
 import { AnimalAvatar } from './AnimalAvatar';
+import { CharacterDisplay } from '../companion/CharacterDisplay';
 
 export function AnimalRankUpModal({
   isOpen,
@@ -39,6 +40,15 @@ export function AnimalRankUpModal({
             <AnimalAvatar animalId={newRank.id} size={76} />
             <span className="text-sm font-extrabold">{newRank.name}</span>
           </motion.div>
+
+          <CharacterDisplay
+            character="hana"
+            expression="celebrate"
+            size={124}
+            variant="main"
+            decorative
+            framed={false}
+          />
         </div>
 
         <div className="space-y-1.5">

@@ -18,7 +18,7 @@ export const HanaPanelCompact = memo(function HanaPanelCompact({
       <CharacterDisplay
         character="hana"
         expression={expression}
-        size={44}
+        size={64}
         variant="thumb"
         decorative
         framed={false}
@@ -91,7 +91,7 @@ export function HanaPanel({
         <CharacterDisplay
           character="hana"
           expression={expression}
-          size={104}
+          size={136}
           variant="main"
           alt={`Hana companion showing ${expression} expression`}
         />

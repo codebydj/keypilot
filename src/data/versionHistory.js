@@ -1,6 +1,29 @@
-export const APP_VERSION = '0.7.1';
+export const APP_VERSION = '0.7.3';
 
 export const VERSION_HISTORY = [
+  {
+    version: '0.7.3',
+    date: '2026-12-16',
+    tag: 'Phase 7C.1',
+    title: 'Visual Polish, Character Visibility, Glassmorphism & Complete Branding Upgrade',
+    changes: [
+      'Enlarged Hana and Pip character illustrations across Dashboard Hero, Lessons, Typing Academy, ResultPage, QuickTest intro, AnimalRankUp modal, and empty states using sharp full-resolution WebP variants with reserved aspect-ratio containers.',
+      'Added full-screen ThemeBackdrop scene layering with token-driven readability overlays across all 14 themes (including crisp Light theme backdrop art), plus vivid h-24 Chapter Banners with frosted pill badges and 42-68px Reward/Game Stickers.',
+      'Introduced the glassmorphism elevation token system (--kp-glass-bg, --kp-glass-blur, .kp-glass-panel, .kp-glass-raised, .kp-glass-hero, .kp-glass-subtle) with backdrop-filter fallback and 7px mobile blur caps across Cards, Modals, Sidebar, TopBar, Missions, Achievements, and Analytics.',
+      'Redesigned the complete KeyPilot brand identity with custom KeyPilotLogo SVG emblem variants (horizontal, compact, icon, splash) across Sidebar, TopBar, Mobile Drawer, RouteFallback splash, favicon.svg, and icons.svg.',
+    ],
+  },
+  {
+    version: '0.7.2',
+    date: '2026-12-16',
+    tag: 'Phase 7C',
+    title: 'Page-by-Page Art Integration & Artwork Modes',
+    changes: [
+      'Added faint active-theme SceneBackdrop gradients with WCAG AA token scrims to Dashboard Hero and Typing Academy header while keeping Focus Mode and Result views scene-free.',
+      'Integrated mapped Chapter BannerStrips across all 12 Academy chapters, Games, Analytics, and Achievements headers, plus Sticker badges on Games tiles and all 8 RewardToast categories.',
+      'Added Dashboard Hana expression state machine (idle, cheer, celebrate, focused, worried, sleepy after 22:00 or 60s idle, surprised), surprised result reaction for rare+ badges, AnimalRankUp celebration pairing, QuickTest intro Hana+Pip pairing, Practice pause-menu mini Hana, NotFound 404 page, delayed 400ms RouteFallback loading art, AppErrorBoundary offline fallback, and Settings → Appearance → Artwork (Full / Minimal / Off with prefers-reduced-data auto-Minimal).',
+    ],
+  },
   {
     version: '0.7.1',
     date: '2026-12-16',

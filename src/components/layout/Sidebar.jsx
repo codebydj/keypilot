@@ -24,7 +24,7 @@ import {
 } from '../../data/navigation';
 import { useApp } from '../../context/AppContext';
 import { ThemeSwitcher } from '../common/ThemeSwitcher';
-import { AnimeMascot } from '../common/AnimeMascot';
+import { KeyPilotLogo } from '../brand/KeyPilotLogo';
 
 export const NAV_ICONS = {
   dashboard: LayoutDashboard,
@@ -128,32 +128,36 @@ export function Sidebar() {
   return (
     <aside
       aria-label="Sidebar"
-      className={`hidden lg:flex lg:flex-col lg:shrink-0 border-r sticky top-0 h-dvh relative z-20 transition-[width] duration-200 ${
+      className={`hidden lg:flex lg:flex-col lg:shrink-0 border-r backdrop-blur-md sticky top-0 h-dvh relative z-20 transition-[width] duration-200 ${
         collapsed ? 'lg:w-[72px]' : 'lg:w-[232px]'
       }`}
       style={{
-        backgroundColor: 'var(--kp-bg-elevated)',
-        borderColor: 'var(--kp-border)',
+        backgroundColor: 'var(--kp-glass-bg-strong)',
+        borderColor: 'var(--kp-glass-border)',
       }}
     >
       <div
         className={`flex items-center shrink-0 px-3.5 py-3.5 ${
-          collapsed ? 'justify-center' : 'justify-between gap-2'
+          collapsed ? 'flex-col justify-center gap-1' : 'justify-between gap-2'
         }`}
       >
-        {!collapsed && (
+        {!collapsed ? (
           <button
             type="button"
             onClick={() => navigate('/')}
-            className="flex items-center gap-2.5 text-left cursor-pointer min-w-0"
+            className="text-left cursor-pointer min-w-0"
           >
-            <AnimeMascot size={34} />
-            <div className="min-w-0">
-              <div className="text-base font-extrabold tracking-tight truncate">KeyPilot</div>
-              <div className="text-[11px] font-medium truncate" style={{ color: 'var(--kp-text-soft)' }}>
-                Typing Academy
-              </div>
-            </div>
+            <KeyPilotLogo variant="horizontal" subtitle="Typing Academy" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            aria-label="KeyPilot Home"
+            title="KeyPilot Dashboard"
+            className="cursor-pointer mb-1.5 inline-flex items-center justify-center"
+          >
+            <KeyPilotLogo variant="icon" size={32} />
           </button>
         )}
 

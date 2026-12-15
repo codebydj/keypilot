@@ -1,13 +1,29 @@
 import { Zap, ArrowRight } from 'lucide-react';
 import { Modal } from '../ui/Modal';
-import { AnimeMascot } from './AnimeMascot';
+import { CharacterDisplay } from '../companion/CharacterDisplay';
 
 export function QuickTestIntroModal({ isOpen, onStartQuickTest, onDismiss }) {
   return (
     <Modal isOpen={isOpen} onClose={onDismiss} title="Discover Your Typing Speed!">
       <div className="space-y-4">
-        <div className="flex items-start gap-3">
-          <AnimeMascot size={56} expression="cheer" className="shrink-0" />
+        <div className="flex items-center gap-3">
+          <div className="flex items-end gap-1.5 shrink-0">
+            <CharacterDisplay
+              character="hana"
+              expression="cheer"
+              size={124}
+              variant="main"
+              framed={false}
+            />
+            <CharacterDisplay
+              character="pip"
+              expression="wave"
+              size={80}
+              variant="main"
+              decorative
+              framed={false}
+            />
+          </div>
           <p className="text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--kp-text-muted)' }}>
             Take a short typing test to discover your current WPM and accuracy before starting your learning journey.
           </p>

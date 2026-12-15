@@ -10,18 +10,18 @@ export function AchievementCard({ badge, onSelect }) {
     <button
       type="button"
       onClick={() => onSelect(badge)}
-      className={`text-left rounded-2xl p-4 flex flex-col justify-between gap-3 transition-all cursor-pointer ${
-        badge.unlocked ? 'hover:scale-[1.01]' : 'opacity-80'
+      className={`text-left kp-glass-panel rounded-2xl p-4 flex flex-col justify-between gap-3 transition-all cursor-pointer ${
+        badge.unlocked ? 'hover:scale-[1.01]' : 'opacity-85'
       } ${isHighTier ? 'border-2' : 'border'}`}
       style={{
         background:
           badge.unlocked && badge.rarity === 'Mythic'
             ? 'var(--kp-hero-gradient)'
-            : 'var(--kp-bg-elevated)',
-        borderColor: badge.unlocked ? rarity.color : 'var(--kp-border)',
+            : 'var(--kp-glass-bg)',
+        borderColor: badge.unlocked ? rarity.color : 'var(--kp-glass-border)',
         boxShadow:
           badge.unlocked && isHighTier
-            ? `0 0 0 1px ${rarity.color}, var(--kp-shadow)`
+            ? `0 0 0 1px ${rarity.color}, var(--kp-glass-shadow)`
             : 'var(--kp-shadow)',
       }}
     >

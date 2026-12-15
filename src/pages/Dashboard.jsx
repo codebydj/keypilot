@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Target, Code2, FileText, ArrowRight } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -8,7 +8,7 @@ import { ALL_STAGES, isStageUnlocked } from '../data/curriculum';
 import { getLocalDateKey } from '../data/missions/dailyMissions';
 import { buildTodaysPlan } from '../utils/todayPlan';
 import { computeWeeklyReview } from '../utils/features6E4';
-import { resolveHanaSituation, pickContextualDialogue } from '../data/companion/dialogue';
+import { resolveDashboardHanaExpression, pickContextualDialogue } from '../data/companion/dialogue';
 import { Card } from '../components/ui';
 import { BreakReminderBanner } from '../components/common/BreakReminderBanner';
 import { ActivityCalendar } from '../components/gamification/ActivityCalendar';
@@ -100,10 +100,50 @@ export function Dashboard() {
   const hasProgress =
     summary.totalSessions > 0 || completedStages > 0 || completedLessonsCount > 0;
 
+  const [isIdle60s, setIsIdle60s] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return undefined;
+    let timer = null;
+    const arm = () => {
+      if (timer) window.clearTimeout(timer);
+      if (document.hidden) return;
+      timer = window.setTimeout(() => {
+        if (!document.hidden) setIsIdle60s(true);
+      }, 60000);
+    };
+    const onActivity = () => {
+      setIsIdle60s(false);
+      arm();
+    };
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (timer) window.clearTimeout(timer);
+      } else {
+        arm();
+      }
+    };
+    arm();
+    window.addEventListener('pointerdown', onActivity, { passive: true });
+    window.addEventListener('keydown', onActivity, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      if (timer) window.clearTimeout(timer);
+      window.removeEventListener('pointerdown', onActivity);
+      window.removeEventListener('keydown', onActivity);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
   const continueTarget = todaysPlan.continueTarget;
-  const hanaExpression = resolveHanaSituation({
+  const isMidPlan =
+    todaysPlan.steps.some((s) => s.completed) && !todaysPlan.steps.every((s) => s.completed);
+  const hanaExpression = resolveDashboardHanaExpression({
     mood: companionMood?.mood,
-    latestWpm: summary.latestWpm,
+    sessions,
+    todayKey,
+    isMidPlan,
+    isIdle60s,
     avgAccuracy: summary.avgAccuracy,
   });
   const hanaMessage =
@@ -138,6 +178,7 @@ export function Dashboard() {
         hanaExpression={hanaExpression}
         hanaMessage={hanaMessage}
         reminderText={practiceReminder}
+        artworkLevel={settings?.artworkLevel || 'full'}
         levelInfo={levelInfo}
         continueTarget={continueTarget}
         onContinue={() => navigate(continueTarget.to)}

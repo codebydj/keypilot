@@ -7,6 +7,7 @@ import { DifficultyBadge } from './DifficultyBadge';
 import { RankEmblem } from '../gamification/RankEmblem';
 import { AnimalRankCard } from '../animal/AnimalRankCard';
 import { HanaCompanion } from '../companion/HanaCompanion';
+import { CharacterDisplay } from '../companion/CharacterDisplay';
 
 function AcademyRing({ pct = 0 }) {
   const safe = Math.max(0, Math.min(100, Number(pct) || 0));
@@ -71,8 +72,9 @@ export function AcademyHero({
       {/* Academy Progress Hero */}
       <Card
         as="section"
+        level="raised"
         aria-label="Academy progress overview"
-        className="lg:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-4"
+        className="lg:col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-4"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1.5">
@@ -118,17 +120,14 @@ export function AcademyHero({
           title="Hana • Academy Guide"
           badgeText={remainingInChapter === 1 ? 'Almost There!' : 'Lesson Tip'}
           message={hanaAcademyLine}
-          size={52}
-          variant="thumb"
+          size={136}
+          variant="main"
           priority
           framed={false}
         />
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <div
-            className="rounded-xl p-3 border"
-            style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
-          >
+          <div className="kp-glass-subtle p-3">
             <div className="text-[11px] font-semibold" style={{ color: 'var(--kp-text-soft)' }}>
               Completed
             </div>
@@ -136,10 +135,7 @@ export function AcademyHero({
               {stats.completedStages}/{stats.totalStages}
             </div>
           </div>
-          <div
-            className="rounded-xl p-3 border"
-            style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
-          >
+          <div className="kp-glass-subtle p-3">
             <div className="text-[11px] font-semibold" style={{ color: 'var(--kp-text-soft)' }}>
               Stars Earned
             </div>
@@ -148,10 +144,7 @@ export function AcademyHero({
               {stats.totalStars}
             </div>
           </div>
-          <div
-            className="rounded-xl p-3 border"
-            style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
-          >
+          <div className="kp-glass-subtle p-3">
             <div className="text-[11px] font-semibold" style={{ color: 'var(--kp-text-soft)' }}>
               Best WPM
             </div>
@@ -159,10 +152,7 @@ export function AcademyHero({
               {stats.bestWpm > 0 ? stats.bestWpm : '—'}
             </div>
           </div>
-          <div
-            className="rounded-xl p-3 border"
-            style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
-          >
+          <div className="kp-glass-subtle p-3">
             <div className="text-[11px] font-semibold" style={{ color: 'var(--kp-text-soft)' }}>
               Streak
             </div>
@@ -174,28 +164,42 @@ export function AcademyHero({
       {/* Next Recommended Stage Card */}
       <Card
         as="section"
+        level="hero"
         aria-label="Next recommended stage"
-        className="lg:col-span-5 p-5 sm:p-6 flex flex-col justify-between gap-4"
-        style={{ borderColor: 'var(--kp-accent)' }}
+        className="lg:col-span-5 p-4 sm:p-5 flex flex-col justify-between gap-3"
       >
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-xs font-extrabold uppercase tracking-wider" style={{ color: 'var(--kp-accent)' }}>
-              {recommendation?.allCompleted
-                ? 'Academy Complete'
-                : recommendation?.isNewUser
-                ? 'Start Here • Stage 1'
-                : `Recommended • Stage ${recStage?.stageNumber || 1}`}
-            </span>
-            <DifficultyBadge tier={recDiff} />
-          </div>
+          <div className="flex items-center justify-between gap-3">
+            <div className="space-y-1.5 min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs font-extrabold uppercase tracking-wider" style={{ color: 'var(--kp-accent)' }}>
+                  {recommendation?.allCompleted
+                    ? 'Academy Complete'
+                    : recommendation?.isNewUser
+                    ? 'Start Here • Stage 1'
+                    : `Recommended • Stage ${recStage?.stageNumber || 1}`}
+                </span>
+                <DifficultyBadge tier={recDiff} />
+              </div>
 
-          <h3 className="text-lg font-extrabold leading-snug">
-            {recStage?.title || 'Home Row Posture & Anchors'}
-          </h3>
-          <p className="text-xs leading-relaxed" style={{ color: 'var(--kp-text-muted)' }}>
-            {recommendation?.reason}
-          </p>
+              <h3 className="text-lg font-extrabold leading-snug">
+                {recStage?.title || 'Home Row Posture & Anchors'}
+              </h3>
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--kp-text-muted)' }}>
+                {recommendation?.reason}
+              </p>
+            </div>
+            <CharacterDisplay
+              character="hana"
+              expression={recommendation?.isNewUser ? 'cheer' : 'focused'}
+              size={116}
+              variant="main"
+              decorative
+              framed={false}
+              className="!h-[92px] sm:!h-[116px]"
+              imgClassName="!h-full !w-auto"
+            />
+          </div>
 
           {recStage && (
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold" style={{ color: 'var(--kp-text-soft)' }}>

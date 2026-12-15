@@ -79,13 +79,25 @@ export function extractTopMistakes(timingSummary = {}, sessionKeyAttempts = {}, 
   return items.slice(0, limit);
 }
 
-function buildReaction({ passed, stars, wpm, accuracy, isPersonalBest, headline }) {
+const RARE_OR_HIGHER = new Set(['Rare', 'Epic', 'Legendary', 'Mythic']);
+
+function buildReaction({ passed, stars, wpm, accuracy, isPersonalBest, headline, newBadges = [] }) {
   if (!passed) {
     return {
       expression: 'worried',
       lines: [
         `Keep your shoulders relaxed — you typed ${wpm} WPM at ${accuracy}% accuracy.`,
         'Slow down slightly on tricky transitions and you will clear this stage cleanly.',
+      ],
+    };
+  }
+  const hasRareBadge = Array.isArray(newBadges) && newBadges.some((b) => RARE_OR_HIGHER.has(b?.rarity));
+  if (hasRareBadge) {
+    return {
+      expression: 'surprised',
+      lines: [
+        `Whoa — rare badge unlocked! Clocking ${wpm} WPM at ${accuracy}% accuracy surprised even telemetry!`,
+        'Check your Achievements showcase to inspect your newly unlocked reward.',
       ],
     };
   }
@@ -246,7 +258,7 @@ export function buildResultPayload({
     : 'Out of Lives!';
 
   const topMistakes = extractTopMistakes(timingSummary, sessionKeyAttempts, 3);
-  const reaction = buildReaction({ passed, stars, wpm, accuracy, isPersonalBest, headline });
+  const reaction = buildReaction({ passed, stars, wpm, accuracy, isPersonalBest, headline, newBadges });
 
   return {
     schemaVersion: 1,

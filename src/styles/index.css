@@ -24,10 +24,20 @@
 
   /* Geometry, Depth & Density Tokens */
   --kp-radius-card: 1.125rem;
+  --kp-radius-xl: 1.25rem;
   --kp-radius-control: 0.75rem;
-  --kp-outline-width: 2px;
+  --kp-outline-width: 1px;
   --kp-glow: none;
-  --kp-offset-shadow: 0 4px 0 0 var(--kp-border), var(--kp-shadow);
+  --kp-offset-shadow: 0 10px 26px -12px rgba(76, 29, 149, 0.14), var(--kp-shadow);
+
+  /* Glassmorphism Tokens */
+  --kp-glass-bg: color-mix(in srgb, var(--kp-bg-elevated) 78%, transparent);
+  --kp-glass-bg-raised: color-mix(in srgb, var(--kp-bg-elevated) 84%, transparent);
+  --kp-glass-bg-strong: color-mix(in srgb, var(--kp-bg-elevated) 90%, transparent);
+  --kp-glass-subtle: color-mix(in srgb, var(--kp-bg-subtle) 74%, transparent);
+  --kp-glass-border: color-mix(in srgb, var(--kp-border-strong) 72%, rgba(255, 255, 255, 0.42));
+  --kp-glass-blur: 12px;
+  --kp-glass-shadow: 0 10px 28px -10px color-mix(in srgb, var(--kp-accent) 16%, rgba(15, 10, 35, 0.15)), inset 0 1px 0 0 rgba(255, 255, 255, 0.3);
 
   /* Motion Tokens */
   --kp-dur-fast: 120ms;
@@ -944,6 +954,69 @@ dialog.kp-modal::backdrop {
   }
 }
 
+/* Glassmorphism reusable surfaces (Three card levels: Flat, Raised, Hero) */
+.kp-glass-panel {
+  background: var(--kp-glass-bg);
+  border: 1px solid var(--kp-glass-border);
+  backdrop-filter: blur(var(--kp-glass-blur));
+  -webkit-backdrop-filter: blur(var(--kp-glass-blur));
+  box-shadow: var(--kp-shadow);
+  border-radius: var(--kp-radius-card);
+}
+
+.kp-glass-raised {
+  background: var(--kp-glass-bg-raised);
+  border: 1px solid var(--kp-glass-border);
+  backdrop-filter: blur(var(--kp-glass-blur));
+  -webkit-backdrop-filter: blur(var(--kp-glass-blur));
+  box-shadow: var(--kp-glass-shadow);
+  border-radius: var(--kp-radius-xl);
+}
+
+.kp-glass-hero {
+  background: var(--kp-glass-bg-strong);
+  border: 2px solid var(--kp-accent);
+  backdrop-filter: blur(var(--kp-glass-blur));
+  -webkit-backdrop-filter: blur(var(--kp-glass-blur));
+  box-shadow: var(--kp-glass-shadow);
+  border-radius: var(--kp-radius-xl);
+}
+
+.kp-glass-subtle {
+  background: var(--kp-glass-subtle);
+  border: 1px solid var(--kp-border);
+  backdrop-filter: blur(calc(var(--kp-glass-blur) * 0.65));
+  -webkit-backdrop-filter: blur(calc(var(--kp-glass-blur) * 0.65));
+  border-radius: var(--kp-radius-control);
+}
+
+@media (max-width: 767px) {
+  :root {
+    --kp-glass-blur: 7px;
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .kp-glass-panel,
+  .kp-glass-raised,
+  .kp-glass-hero {
+    background: var(--kp-bg-elevated);
+  }
+  .kp-glass-subtle {
+    background: var(--kp-bg-subtle);
+  }
+}
+
+/* Expression switch fade without layout shift */
+@keyframes kp-expr-fade-kf {
+  0% { opacity: 0.35; }
+  100% { opacity: 1; }
+}
+
+.kp-expr-fade {
+  animation: kp-expr-fade-kf 180ms ease-out;
+}
+
 :root[data-motion="off"] .kp-skeleton::after,
 :root[data-motion="off"] .kp-svg-draw,
 :root[data-motion="off"] .kp-cel-flash,
@@ -951,6 +1024,7 @@ dialog.kp-modal::backdrop {
 :root[data-motion="off"] .kp-hana-idle-float,
 :root[data-motion="off"] .kp-enter-up,
 :root[data-motion="off"] .kp-star-pop,
-:root[data-motion="off"] .kp-word-pop-active {
+:root[data-motion="off"] .kp-word-pop-active,
+:root[data-motion="off"] .kp-expr-fade {
   animation: none !important;
 }

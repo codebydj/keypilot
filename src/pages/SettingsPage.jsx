@@ -33,6 +33,7 @@ import { PageHeader, Card, Modal } from '../components/ui';
 import { clearAllKeyPilotData } from '../utils/storage';
 import { _clearUndoSnapshotForTests } from '../utils/backupRestore';
 import { DENSITY_OPTIONS, resolveDensityMode } from '../utils/uiDensity';
+import { ARTWORK_LEVELS, isReducedDataPreferred } from '../utils/artworkPolicy';
 import { soundManager } from '../utils/soundManager';
 
 const KEYBOARD_DISPLAY_OPTIONS = [
@@ -92,7 +93,7 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="kp-density-stack max-w-4xl">
+    <div className="kp-density-stack w-full">
       <PageHeader
         title="Settings"
         subtitle="Preferences are saved locally in your browser."
@@ -315,6 +316,44 @@ export function SettingsPage() {
                       }}
                     >
                       {opt.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </Card>
+
+          <Card as="section" className="kp-density-card space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold">Artwork</h2>
+                <p className="text-xs" style={{ color: 'var(--kp-text-muted)' }}>
+                  Controls scene backgrounds, chapter banners, and stickers.
+                  {isReducedDataPreferred() ? ' (Reduced-data detected)' : ''}
+                </p>
+              </div>
+              <div
+                className="inline-flex flex-wrap items-center gap-1 rounded-xl p-1 border"
+                style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
+                role="group"
+                aria-label="Artwork level"
+              >
+                {ARTWORK_LEVELS.map((opt) => {
+                  const active = (settings.artworkLevel || 'full') === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updateSettings({ artworkLevel: opt.id })}
+                      aria-pressed={active}
+                      title={opt.description}
+                      className="min-h-10 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
+                      style={{
+                        backgroundColor: active ? 'var(--kp-bg-elevated)' : 'transparent',
+                        color: active ? 'var(--kp-accent)' : 'var(--kp-text-muted)',
+                      }}
+                    >
+                      {opt.label}
                     </button>
                   );
                 })}

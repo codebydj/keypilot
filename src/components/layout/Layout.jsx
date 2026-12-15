@@ -3,8 +3,9 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { NAV_ITEMS, useApp } from '../../context/AppContext';
 import { hasSeenQuickTestIntro, markQuickTestIntroSeen } from '../../utils/storage';
-import { AnimeMascot } from '../common/AnimeMascot';
 import { ThemeSwitcher } from '../common/ThemeSwitcher';
+import { KeyPilotLogo } from '../brand/KeyPilotLogo';
+import { ThemeBackdrop } from '../art/ThemeBackdrop';
 import { CommandPaletteModal } from '../common/CommandPaletteModal';
 import { ShortcutCheatSheetModal } from '../common/ShortcutCheatSheetModal';
 import { QuickTestIntroModal } from '../common/QuickTestIntroModal';
@@ -101,6 +102,7 @@ export function Layout({ children }) {
 
   return (
     <div className={hideAppChrome ? 'min-h-dvh relative' : 'min-h-dvh flex flex-col lg:flex-row relative'}>
+      {!hideAppChrome && <ThemeBackdrop />}
       {!isPracticeOrResultRoute && <AmbientEffects />}
       {!isPracticeOrResultRoute && <SparkleBurstCanvas />}
       {!hideAppChrome && <Sidebar />}
@@ -124,12 +126,7 @@ export function Layout({ children }) {
           >
             <div className="space-y-5">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <AnimeMascot size={36} />
-                  <span className="font-extrabold text-base bg-gradient-to-r from-pink-500 via-purple-500 to-blue-500 bg-clip-text text-transparent">
-                    KeyPilot
-                  </span>
-                </div>
+                <KeyPilotLogo variant="horizontal" subtitle="Typing Academy" />
                 <button
                   type="button"
                   onClick={() => setMobileOpen(false)}

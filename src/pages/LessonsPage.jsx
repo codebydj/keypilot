@@ -17,6 +17,7 @@ import { CategoryCard } from '../components/lessons/CategoryCard';
 import { LessonCard } from '../components/lessons/LessonCard';
 import { CurriculumSection } from '../components/curriculum/CurriculumSection';
 import { AcademyHero } from '../components/curriculum/AcademyHero';
+import { SceneBackdrop } from '../components/art/SceneBackdrop';
 
 export function LessonsPage() {
   const navigate = useNavigate();
@@ -90,11 +91,14 @@ export function LessonsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header & Mode Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+      {/* Header & Mode Switcher over faint Theme Scene */}
+      <div
+        className="kp-glass-raised relative overflow-hidden rounded-2xl border p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3"
+      >
+        <SceneBackdrop opacity={0.64} />
+        <div className="relative z-10">
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Typing Academy & Lessons
+            Typing Academy &amp; Lessons
           </h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--kp-text-muted)' }}>
             600-stage progressive academy plus 36 classic row-by-row lessons.
@@ -102,7 +106,7 @@ export function LessonsPage() {
         </div>
 
         <div
-          className="inline-flex items-center gap-1 rounded-xl p-1 border"
+          className="relative z-10 inline-flex items-center gap-1 rounded-xl p-1 border"
           style={{
             backgroundColor: 'var(--kp-bg-subtle)',
             borderColor: 'var(--kp-border)',
