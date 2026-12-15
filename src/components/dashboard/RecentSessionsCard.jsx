@@ -1,5 +1,7 @@
 import { Clock, Zap } from 'lucide-react';
 import { formatDuration } from '../../utils/typingMetrics';
+import { CharacterDisplay } from '../companion/CharacterDisplay';
+import { pickPipDialogue } from '../../data/companion/dialogue';
 
 export function RecentSessionsCard({ sessions, onStartPractice }) {
   return (
@@ -20,10 +22,17 @@ export function RecentSessionsCard({ sessions, onStartPractice }) {
       </div>
 
       {sessions.length === 0 ? (
-        <div className="py-6 text-center space-y-3">
+        <div className="py-5 text-center space-y-3">
+          <CharacterDisplay
+            character="spot"
+            expression="empty-sessions"
+            size={104}
+            framed={false}
+            className="mx-auto"
+          />
           <p className="text-sm font-semibold">No practice sessions recorded yet</p>
           <p className="text-xs max-w-sm mx-auto" style={{ color: 'var(--kp-text-muted)' }}>
-            Complete a Quick Test to see your WPM, accuracy, and duration history here.
+            {pickPipDialogue('empty_sessions')}
           </p>
           <button
             type="button"

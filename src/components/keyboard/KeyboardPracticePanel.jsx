@@ -24,6 +24,8 @@ import { TypingArea } from '../typing/TypingArea';
 import { VirtualKeyboard } from './VirtualKeyboard';
 import { KeyboardLegend } from './KeyboardLegend';
 import { HanaPanelCompact } from '../companion/HanaPanel';
+import { PipCompanion } from '../companion/PipCompanion';
+import { pickPipDialogue } from '../../data/companion/dialogue';
 
 export function KeyboardPracticePanel() {
   const navigate = useNavigate();
@@ -54,6 +56,7 @@ export function KeyboardPracticePanel() {
     generateKeyboardExercise({ modeId: 'home' })
   );
   const [inFocus, setInFocus] = useState(false);
+  const [pipTipIdx, setPipTipIdx] = useState(0);
 
   const sessionKeyAttemptsRef = useRef({});
   const sessionMistakesRef = useRef([]);
@@ -511,6 +514,16 @@ export function KeyboardPracticePanel() {
         showMergedFingerGuide
       />
       {settings.showFingerHints && <KeyboardLegend mode="fingers" />}
+
+      <PipCompanion
+        expression="alert"
+        title="Pip • Typing Guidance"
+        badgeText="Posture & Technique"
+        message={pickPipDialogue('keyboard_guidance', { seed: modeId }, pipTipIdx)}
+        size={56}
+        variant="thumb"
+        onNextTip={() => setPipTipIdx((prev) => prev + 1)}
+      />
     </div>
   );
 }

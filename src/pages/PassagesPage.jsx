@@ -28,6 +28,8 @@ import {
 } from '../utils/storage';
 import { ALL_STARTER_PASSAGES } from '../data/starterPassages';
 import { Card, PageHeader, Badge, Modal } from '../components/ui';
+import { CharacterDisplay } from '../components/companion/CharacterDisplay';
+import { pickPipDialogue } from '../data/companion/dialogue';
 import { PassageFormModal } from '../components/passages/PassageFormModal';
 import { PassageRunner } from '../components/passages/PassageRunner';
 
@@ -373,11 +375,21 @@ export function PassagesPage() {
 
           {filteredLibrary.length === 0 ? (
             <Card className="p-8 text-center space-y-3">
+              <CharacterDisplay
+                character={passages.length === 0 ? 'spot' : 'pip'}
+                expression={passages.length === 0 ? 'empty-passages' : 'thinking'}
+                size={passages.length === 0 ? 112 : 64}
+                variant={passages.length === 0 ? 'auto' : 'thumb'}
+                framed={false}
+                className="mx-auto"
+              />
               <p className="text-sm font-extrabold">
                 {passages.length === 0 ? 'Your custom passage library is empty' : 'No passages match your filter'}
               </p>
               <p className="text-xs max-w-md mx-auto" style={{ color: 'var(--kp-text-muted)' }}>
-                Create your own passage or copy prose and CS code snippets from Starter Packs.
+                {passages.length === 0
+                  ? pickPipDialogue('empty_passages')
+                  : 'Try clearing the search query or switching type and difficulty filters.'}
               </p>
               <div className="flex flex-wrap justify-center gap-2 pt-1">
                 <button

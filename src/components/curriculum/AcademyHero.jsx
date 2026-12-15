@@ -1,9 +1,12 @@
 import { Star, ArrowRight, Sparkles, CheckCircle2 } from 'lucide-react';
 import { Card } from '../ui';
+import { getStagesBySection } from '../../data/curriculum';
+import { pickContextualDialogue } from '../../data/companion/dialogue';
 import { resolveStageDifficultyTier, getStageXpReward } from '../../utils/lessonPresentation';
 import { DifficultyBadge } from './DifficultyBadge';
 import { RankEmblem } from '../gamification/RankEmblem';
 import { AnimalRankCard } from '../animal/AnimalRankCard';
+import { HanaCompanion } from '../companion/HanaCompanion';
 
 function AcademyRing({ pct = 0 }) {
   const safe = Math.max(0, Math.min(100, Number(pct) || 0));
@@ -45,6 +48,23 @@ export function AcademyHero({
   const recProgress = recStage ? stageProgress?.[recStage.id] : null;
   const recDiff = resolveStageDifficultyTier(recStage);
   const recXp = getStageXpReward(recStage);
+  const chapterStages = recStage ? getStagesBySection(recStage.sectionId) : [];
+  const remainingInChapter = chapterStages.filter((s) => !stageProgress?.[s.id]?.completed).length;
+  const hanaAcademyExpr = recommendation?.allCompleted
+    ? 'celebrate'
+    : recommendation?.isNewUser
+      ? 'cheer'
+      : remainingInChapter === 1
+        ? 'focused'
+        : 'idle';
+  const hanaAcademyLine = pickContextualDialogue('academy_intro', {
+    isNewUser: recommendation?.isNewUser,
+    remainingInChapter,
+    sectionTitle: recStage?.sectionTitle,
+    completedStages: stats.completedStages,
+    totalStages: stats.totalStages,
+    stageNumber: recStage?.stageNumber || 1,
+  });
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -92,6 +112,17 @@ export function AcademyHero({
           </div>
           <AcademyRing pct={stats.completionPct} />
         </div>
+
+        <HanaCompanion
+          expression={hanaAcademyExpr}
+          title="Hana • Academy Guide"
+          badgeText={remainingInChapter === 1 ? 'Almost There!' : 'Lesson Tip'}
+          message={hanaAcademyLine}
+          size={52}
+          variant="thumb"
+          priority
+          framed={false}
+        />
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <div

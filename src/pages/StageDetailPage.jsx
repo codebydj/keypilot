@@ -23,6 +23,8 @@ import { PracticeLayout } from '../components/layout/PracticeLayout';
 import { TypingArea } from '../components/typing/TypingArea';
 import { VirtualKeyboard } from '../components/keyboard/VirtualKeyboard';
 import { HanaPanelCompact } from '../components/companion/HanaPanel';
+import { CharacterDisplay } from '../components/companion/CharacterDisplay';
+import { pickContextualDialogue } from '../data/companion/dialogue';
 import { formatDuration } from '../utils/typingMetrics';
 
 export function StageDetailPage() {
@@ -303,10 +305,23 @@ export function StageDetailPage() {
           className="rounded-2xl border p-8 text-center max-w-lg w-full space-y-4"
           style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
         >
-          <Lock className="w-8 h-8 mx-auto text-pink-500" aria-hidden="true" />
+          <CharacterDisplay
+            character="hana"
+            expression="worried"
+            size={84}
+            variant="thumb"
+            priority
+            framed={false}
+            className="mx-auto"
+          />
+          <div className="inline-flex items-center gap-1.5 text-xs font-extrabold px-2.5 py-1 rounded-full" style={{ backgroundColor: 'var(--kp-bg-subtle)', color: 'var(--kp-accent-pink)' }}>
+            <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Locked Stage</span>
+          </div>
           <h1 className="text-xl font-extrabold">Stage {stage.stageNumber} is Locked</h1>
           <p className="text-sm" style={{ color: 'var(--kp-text-muted)' }}>
-            Pass Stage {stage.stageNumber - 1} to unlock “{stage.title}”.
+            Pass Stage {stage.stageNumber - 1} to unlock “{stage.title}”.{' '}
+            {pickContextualDialogue('locked_stage', { stageNumber: stage.stageNumber })}
           </p>
           <button
             type="button"

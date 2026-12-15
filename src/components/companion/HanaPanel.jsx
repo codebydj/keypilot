@@ -1,6 +1,6 @@
 import { memo, useState, useEffect, useCallback } from 'react';
 import { MessageCircle, RefreshCw } from 'lucide-react';
-import { AnimeMascot } from '../common/AnimeMascot';
+import { CharacterDisplay } from './CharacterDisplay';
 import { Card, Badge } from '../ui';
 import {
   EXPRESSION_LABELS,
@@ -15,7 +15,14 @@ export const HanaPanelCompact = memo(function HanaPanelCompact({
   const label = EXPRESSION_LABELS[expression] || EXPRESSION_LABELS.focused;
   return (
     <Card className="px-3.5 py-2.5 flex items-center gap-3">
-      <AnimeMascot size={42} expression={expression} className="shrink-0" />
+      <CharacterDisplay
+        character="hana"
+        expression={expression}
+        size={44}
+        variant="thumb"
+        decorative
+        framed={false}
+      />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="text-xs font-extrabold">Hana</span>
@@ -81,7 +88,13 @@ export function HanaPanel({
   return (
     <Card className="p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-4">
       <div className="shrink-0 flex flex-col items-center">
-        <AnimeMascot size={104} expression={expression} />
+        <CharacterDisplay
+          character="hana"
+          expression={expression}
+          size={104}
+          variant="main"
+          alt={`Hana companion showing ${expression} expression`}
+        />
       </div>
 
       <div className="min-w-0 flex-1 space-y-2.5 w-full">

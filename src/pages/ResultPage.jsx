@@ -26,7 +26,7 @@ import { reconcileAnimalRankState } from '../utils/animalRank';
 import { soundManager } from '../utils/soundManager';
 import { buildMistakeReplayPassage, summarizeMistakes } from '../utils/mistakeReplay';
 import { useTypingEngine } from '../hooks/useTypingEngine';
-import { AnimeMascot } from '../components/common/AnimeMascot';
+import { CharacterDisplay } from '../components/companion/CharacterDisplay';
 import { BreakReminderBanner } from '../components/common/BreakReminderBanner';
 import { AnimalRankCard } from '../components/animal/AnimalRankCard';
 import { AnimalRankUpModal } from '../components/animal/AnimalRankUpModal';
@@ -533,7 +533,14 @@ export function ResultPage({ routeContext }) {
               className="rounded-2xl border p-3 sm:p-3.5 flex items-center gap-3"
               style={{ background: 'var(--kp-hero-gradient)', borderColor: 'var(--kp-border-strong)' }}
             >
-              <AnimeMascot size={56} expression={reaction?.expression || 'cheer'} className="shrink-0" />
+              <CharacterDisplay
+                character="hana"
+                expression={reaction?.expression || 'cheer'}
+                size={64}
+                variant="thumb"
+                priority
+                framed={false}
+              />
               <button
                 type="button"
                 onClick={finishDialogue}
@@ -561,7 +568,14 @@ export function ResultPage({ routeContext }) {
               className="rounded-2xl border px-3.5 py-2.5 flex items-center gap-3"
               style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
             >
-              <AnimeMascot size={42} expression={reaction?.expression || 'cheer'} className="shrink-0" />
+              <CharacterDisplay
+                character="hana"
+                expression={reaction?.expression || 'cheer'}
+                size={56}
+                variant="thumb"
+                priority
+                framed={false}
+              />
               <div className="min-w-0 text-xs sm:text-sm font-semibold leading-snug" style={{ color: 'var(--kp-text-muted)' }}>
                 {reaction?.lines?.join(' ')}
               </div>

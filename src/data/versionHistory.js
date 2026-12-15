@@ -1,6 +1,28 @@
-export const APP_VERSION = '0.6.15';
+export const APP_VERSION = '0.7.1';
 
 export const VERSION_HISTORY = [
+  {
+    version: '0.7.1',
+    date: '2026-12-16',
+    tag: 'Phase 7B',
+    title: 'Anime Character Artwork Integration',
+    changes: [
+      'Created CharacterDisplay, HanaCompanion, PipCompanion, and pure companionAssets resolver built strictly on top of the Phase 7A Art manifest with zero hard-coded asset paths.',
+      'Integrated Hana anime character artwork across Dashboard Hero (priority main portrait), Next Lesson recommendation, Practice Reminders, Typing Academy Hero, Chapter Completion headers, Locked stage/lesson states, and ResultPage celebrations/retry feedback.',
+      'Integrated Pip secondary companion artwork across Keyboard Practice guidance, Weak-Key Analysis hints, and Passages / Recent Sessions empty states with deterministic local dialogue.',
+    ],
+  },
+  {
+    version: '0.7.0',
+    date: '2026-12-16',
+    tag: 'Phase 7A',
+    title: 'Art Asset Pipeline & Responsive Image Manifest',
+    changes: [
+      'Backed up original 46 art assets to art-src/ (gitignored) and normalized filenames (hana/file.webp -> hana/idle.webp, mochi-*, yuki-*) for case-sensitive hosts.',
+      'Built sharp-based WebP optimizer (npm run art:optimize) with alpha preservation, -thumb and -sm responsive variants, average placeholder colors, and generated src/data/art/artManifest.js (including 6 reserved kaede/rin/kiri slots with available: false).',
+      'Added npm run art:check verification script, <Art /> component with intrinsic sizing (zero CLS), idle single-theme scene preloading, and docs/ART_LICENSE.md provenance log.',
+    ],
+  },
   {
     version: '0.6.15',
     date: '2026-12-15',

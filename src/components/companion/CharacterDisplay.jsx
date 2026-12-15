@@ -1,0 +1,121 @@
+import { Sparkles } from 'lucide-react';
+import { Art } from '../art/Art';
+import { AnimeMascot } from '../common/AnimeMascot';
+import {
+  resolveCharacterArt,
+  buildCharacterAltText,
+} from '../../data/companion/companionAssets';
+
+const SIZE_TO_PX = {
+  xs: 44,
+  sm: 64,
+  md: 84,
+  lg: 108,
+  xl: 136,
+};
+
+export function resolveCharacterHeightPx(size) {
+  if (typeof size === 'number' && Number.isFinite(size) && size > 0) {
+    return size;
+  }
+  return SIZE_TO_PX[size] || SIZE_TO_PX.md;
+}
+
+export function CharacterDisplay({
+  character = 'hana',
+  expression = 'idle',
+  artId = null,
+  size = 'md',
+  variant = 'auto',
+  priority = false,
+  decorative = false,
+  alt,
+  fallback = null,
+  framed = false,
+  className = '',
+  imgClassName = '',
+}) {
+  const heightPx = resolveCharacterHeightPx(size);
+  const resolved = resolveCharacterArt({ character, expression, artId });
+
+  if (!resolved.available || !resolved.entry) {
+    if (fallback !== null) return fallback;
+    if (character === 'hana') {
+      return (
+        <AnimeMascot
+          size={Math.min(heightPx, 104)}
+          expression={resolved.fallbackSvgExpression}
+          className={className}
+        />
+      );
+    }
+    if (decorative) return null;
+    return (
+      <div
+        role="img"
+        aria-label={alt || buildCharacterAltText({ character, expression })}
+        className={`inline-flex items-center justify-center rounded-2xl border shrink-0 ${className}`}
+        style={{
+          width: heightPx,
+          height: heightPx,
+          backgroundColor: 'var(--kp-bg-subtle)',
+          borderColor: 'var(--kp-border)',
+          color: 'var(--kp-accent)',
+        }}
+      >
+        <Sparkles className="w-5 h-5" aria-hidden="true" />
+      </div>
+    );
+  }
+
+  const chosenVariant =
+    variant === 'auto'
+      ? heightPx <= 96 && resolved.entry.thumbSrc
+        ? 'thumb'
+        : 'main'
+      : variant;
+
+  const resolvedAlt = decorative
+    ? ''
+    : alt ?? buildCharacterAltText({ character, expression, entry: resolved.entry });
+
+  const artEl = (
+    <Art
+      id={resolved.id}
+      variant={chosenVariant}
+      alt={resolvedAlt}
+      decorative={decorative}
+      priority={priority}
+      fallbackSize={Math.min(heightPx, 96)}
+      fallbackPlaceholder={fallback}
+      style={{ height: heightPx, width: 'auto', maxWidth: '100%' }}
+      className={`object-contain select-none shrink-0 ${imgClassName}`}
+    />
+  );
+
+  if (!framed) {
+    return (
+      <div
+        className={`inline-flex items-end justify-center shrink-0 overflow-hidden ${className}`}
+        style={{ height: heightPx }}
+      >
+        {artEl}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`inline-flex items-end justify-center rounded-2xl border px-1.5 pt-1 shrink-0 overflow-hidden ${className}`}
+      style={{
+        height: heightPx,
+        backgroundColor: 'var(--kp-bg-subtle)',
+        borderColor: 'var(--kp-border)',
+      }}
+    >
+      {artEl}
+    </div>
+  );
+}
+
+export default CharacterDisplay;

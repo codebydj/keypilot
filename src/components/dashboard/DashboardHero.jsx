@@ -1,6 +1,6 @@
 import { Play } from 'lucide-react';
 import { Card } from '../ui';
-import { AnimeMascot } from '../common/AnimeMascot';
+import { CharacterDisplay } from '../companion/CharacterDisplay';
 import { RankEmblem } from '../gamification/RankEmblem';
 import { XPProgressBar } from '../gamification/XPProgressBar';
 
@@ -8,6 +8,7 @@ export function DashboardHero({
   hasProgress,
   hanaExpression,
   hanaMessage,
+  reminderText = null,
   levelInfo,
   continueTarget,
   onContinue,
@@ -20,9 +21,16 @@ export function DashboardHero({
       style={{ borderColor: 'var(--kp-border-strong)' }}
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-        {/* Welcome + Hana Companion */}
+        {/* Welcome + Hana Companion (primary above-the-fold character) */}
         <div className="lg:col-span-5 flex items-center gap-3.5 min-w-0">
-          <AnimeMascot size={64} expression={hanaExpression} className="shrink-0" />
+          <CharacterDisplay
+            character="hana"
+            expression={hanaExpression}
+            size={88}
+            variant="main"
+            priority
+            framed={false}
+          />
           <div className="min-w-0 flex-1 space-y-1">
             <h1 className="text-lg sm:text-xl font-extrabold tracking-tight">
               {hasProgress ? 'Welcome back!' : 'Welcome to KeyPilot'}
@@ -30,6 +38,11 @@ export function DashboardHero({
             <p className="text-xs sm:text-sm leading-snug line-clamp-2" style={{ color: 'var(--kp-text-muted)' }}>
               {hanaMessage}
             </p>
+            {reminderText && (
+              <p className="text-[11px] font-bold truncate" style={{ color: 'var(--kp-accent)' }}>
+                {reminderText}
+              </p>
+            )}
           </div>
         </div>
 

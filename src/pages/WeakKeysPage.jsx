@@ -9,6 +9,8 @@ import { WeakKeyCard } from '../components/adaptive/WeakKeyCard';
 import { WeakKeyRecommendations } from '../components/adaptive/WeakKeyRecommendations';
 import { AdaptivePractice } from '../components/adaptive/AdaptivePractice';
 import { SpeedProfilePanel } from '../components/adaptive/SpeedProfilePanel';
+import { PipCompanion } from '../components/companion/PipCompanion';
+import { pickPipDialogue } from '../data/companion/dialogue';
 import { getKeysForFinger, FINGER_PRACTICE_OPTIONS } from '../data/keyboard/keyboardExercises';
 
 export function WeakKeysPage() {
@@ -21,6 +23,7 @@ export function WeakKeysPage() {
   const [activeTab, setActiveTab] = useState('accuracy'); // 'accuracy' | 'speed'
   const [selectedKeyInfo, setSelectedKeyInfo] = useState(null);
   const [activeDrill, setActiveDrill] = useState(null);
+  const [pipTipIdx, setPipTipIdx] = useState(0);
 
   const startSlowBigramDrill = (bigrams = null) => {
     const list =
@@ -242,6 +245,37 @@ export function WeakKeysPage() {
         />
       ) : (
         <>
+          <PipCompanion
+            expression={
+              analysis.qualified.length === 0
+                ? 'thinking'
+                : analysis.weakKeys.length > 0
+                  ? 'alert'
+                  : 'happy'
+            }
+            title="Pip • Weak-Key Tutor"
+            badgeText={
+              analysis.qualified.length === 0
+                ? 'Calibrating'
+                : analysis.weakKeys.length > 0
+                  ? 'Focus Tip'
+                  : 'Looking Good!'
+            }
+            message={pickPipDialogue(
+              'weak_keys',
+              {
+                weakestKey: analysis.weakestKey?.key,
+                weakestAcc: analysis.weakestKey?.accuracy,
+                slowBigram: analysis.slowestBigrams?.[0]?.bigram,
+                totalSessions: analysis.qualified.length,
+              },
+              pipTipIdx
+            )}
+            size={56}
+            variant="thumb"
+            onNextTip={() => setPipTipIdx((prev) => prev + 1)}
+          />
+
           {/* Personalized Recommendations */}
           <WeakKeyRecommendations
             recommendations={analysis.recommendations}

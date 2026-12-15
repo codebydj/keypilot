@@ -4,6 +4,9 @@ import { ChevronLeft, ChevronRight, Lock, Unlock, CheckCircle2, Map, LayoutGrid 
 import { CURRICULUM_SECTIONS, getStagesBySection, isStageUnlocked } from '../../data/curriculum';
 import { computeSectionProgress } from '../../utils/curriculumMetrics';
 import { resolveStageDifficultyTier } from '../../utils/lessonPresentation';
+import { pickContextualDialogue } from '../../data/companion/dialogue';
+import { HanaCompanion } from '../companion/HanaCompanion';
+import { PipCompanion } from '../companion/PipCompanion';
 import { AcademyStageCard } from './AcademyStageCard';
 import { DifficultyBadge } from './DifficultyBadge';
 import { StagePreviewModal } from './StagePreviewModal';
@@ -28,10 +31,17 @@ export function CurriculumSection({
   const activeSection =
     CURRICULUM_SECTIONS.find((s) => s.id === selectedSectionId) || CURRICULUM_SECTIONS[0];
 
+  const activeSectionIdx = CURRICULUM_SECTIONS.findIndex((s) => s.id === activeSection.id);
   const sectionStages = useMemo(
     () => getStagesBySection(activeSection.id),
     [activeSection.id]
   );
+  const activeSectionProgress = computeSectionProgress(sectionStages, stageProgress);
+  const activeSectionUnlocked = sectionStages[0]
+    ? isStageUnlocked(sectionStages[0], stageProgress, stageUnlocks)
+    : true;
+  const activeChapterCompleted =
+    activeSectionProgress.total > 0 && activeSectionProgress.completed >= activeSectionProgress.total;
 
   const totalPages = Math.max(1, Math.ceil(sectionStages.length / STAGES_PER_PAGE));
   const safePage = Math.min(page, totalPages - 1);
@@ -194,6 +204,32 @@ export function CurriculumSection({
 
       {/* Active Section Stages with Pagination */}
       <div className="space-y-4">
+        {activeChapterCompleted && (
+          <HanaCompanion
+            expression="celebrate"
+            size="xs"
+            variant="thumb"
+            title="Chapter Mastered"
+            badgeText="Complete"
+            message={pickContextualDialogue('chapter_complete', {
+              sectionTitle: activeSection.title,
+              stageNumber: activeSection.startStage,
+            })}
+            framed={false}
+          />
+        )}
+        {!activeSectionUnlocked && (
+          <PipCompanion
+            expression="thinking"
+            size={48}
+            variant="thumb"
+            title="Pip • Unlock Info"
+            badgeText="Chapter Locked"
+            message={pickContextualDialogue('locked_stage', {
+              previousLabel: `Chapter ${Math.max(1, activeSectionIdx)}`,
+            })}
+          />
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-extrabold">

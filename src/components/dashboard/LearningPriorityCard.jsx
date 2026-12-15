@@ -1,5 +1,6 @@
-import { BookOpen, Play, ArrowRight } from 'lucide-react';
+import { Play, ArrowRight } from 'lucide-react';
 import { Card } from '../ui';
+import { CharacterDisplay } from '../companion/CharacterDisplay';
 import { DifficultyBadge } from '../curriculum/DifficultyBadge';
 import { resolveStageDifficultyTier } from '../../utils/lessonPresentation';
 
@@ -8,6 +9,7 @@ export function LearningPriorityCard({
   stage,
   completedStages,
   totalStages,
+  motivationTip = '',
   onStartStage,
   onBrowseLessons,
 }) {
@@ -23,15 +25,14 @@ export function LearningPriorityCard({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
-          <span
-            className="p-2.5 rounded-xl border shrink-0"
-            style={{
-              backgroundColor: 'var(--kp-bg-subtle)',
-              borderColor: 'var(--kp-border)',
-            }}
-          >
-            <BookOpen className="w-5 h-5" style={{ color: 'var(--kp-accent)' }} aria-hidden="true" />
-          </span>
+          <CharacterDisplay
+            character="hana"
+            expression={hasProgress ? 'focused' : 'cheer'}
+            size={48}
+            variant="thumb"
+            decorative
+            framed
+          />
           <div className="space-y-1 min-w-0">
             <div className="text-xs font-extrabold uppercase tracking-wider" style={{ color: 'var(--kp-accent)' }}>
               Your Next Lesson
@@ -46,6 +47,11 @@ export function LearningPriorityCard({
                 ? `Continue where you left off in ${stage?.sectionTitle || 'the Academy'}.`
                 : 'Start here with simple home-row keys to build comfort and accuracy.'}
             </p>
+            {motivationTip && (
+              <p className="text-[11px] font-semibold" style={{ color: 'var(--kp-text-soft)' }}>
+                Hana says: {motivationTip}
+              </p>
+            )}
           </div>
         </div>
 

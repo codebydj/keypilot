@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import { KEYS, getSettings } from '../utils/storage';
 import { resolveScheduledTheme } from '../utils/themeScheduler';
+import { preloadActiveThemeScene } from '../utils/artPreload';
 
 const ThemeContext = createContext(null);
 
@@ -195,6 +196,7 @@ export function ThemeProvider({ children }) {
 
   useEffect(() => {
     applyThemeToDOM(theme);
+    return preloadActiveThemeScene(theme);
   }, [theme]);
 
   const syncScheduledTheme = useCallback((overrideSettings = null) => {

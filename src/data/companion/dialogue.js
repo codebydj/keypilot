@@ -154,3 +154,154 @@ export function pickDialogueLine(situation, context = {}, lastLine = '') {
   const pickFrom = nonRepeating.length > 0 ? nonRepeating : candidates;
   return pickFrom[Math.floor(Math.random() * pickFrom.length)];
 }
+
+export const HANA_CONTEXT_DIALOGUE = {
+  dashboard_welcome: [
+    ({ hasProgress, latestWpm, avgAccuracy, nextTitle }) =>
+      hasProgress && latestWpm > 0
+        ? `Welcome back! Last lap logged ${latestWpm} WPM at ${avgAccuracy}% accuracy — ready for ${nextTitle || "today's lesson"}?`
+        : 'Welcome to KeyPilot! Start with Stage 1 to build comfortable home-row muscle memory.',
+    ({ hasProgress, streakDays, nextTitle }) =>
+      hasProgress
+        ? streakDays > 1
+          ? `Welcome back! ${streakDays}-day streak active — ${nextTitle || 'your next stage'} awaits.`
+          : `Ready for today's lesson? ${nextTitle || 'Stage 1'} is queued and waiting.`
+        : 'Every pro typist begins with relaxed shoulders and fingers anchored on F and J.',
+    ({ greeting, avgAccuracy }) =>
+      avgAccuracy >= 95
+        ? `${greeting} Pilot! Great accuracy at ${avgAccuracy}% — let's carry that flow forward.`
+        : `${greeting} Pilot! Calm, unhurried rhythm builds reliable typing speed faster than rushing.`,
+    ({ breakSuggested }) =>
+      breakSuggested
+        ? 'You have been practicing steadily! Take a short break or stretch your hands if you need one.'
+        : 'Consistent 5-minute sessions beat marathon sprints for finger memory.',
+  ],
+  dashboard_motivation: [
+    ({ avgAccuracy }) =>
+      avgAccuracy >= 94
+        ? 'Great accuracy! Stay smooth between words and your WPM will climb naturally.'
+        : 'Focus on clean keystrokes first — accuracy lays the runway for higher speed.',
+    ({ latestWpm, bestWpm }) =>
+      latestWpm > 0 && bestWpm > 0 && latestWpm >= bestWpm
+        ? `Your speed is improving — matching your personal peak of ${bestWpm} WPM!`
+        : 'Try aiming your eyes one word ahead of your cursor for smoother transitions.',
+    () => 'Daily Missions give bonus XP while keeping quick warm-ups varied and focused.',
+    () => 'Take a short break if your wrists feel tense — relaxed fingers move faster.',
+  ],
+  academy_intro: [
+    ({ remainingInChapter, sectionTitle, isNewUser }) => {
+      if (isNewUser) {
+        return 'Welcome to the Typing Academy! Begin with Stage 1 to master home-row balance.';
+      }
+      if (remainingInChapter === 1) {
+        return `One more stage to complete ${sectionTitle || 'this chapter'}! Stay steady and precise.`;
+      }
+      if (remainingInChapter === 0) {
+        return `${sectionTitle || 'Chapter'} complete! Pick your next challenge or aim for 5 stars.`;
+      }
+      return `Building steady habits through ${sectionTitle || 'the curriculum'} — ${remainingInChapter} stages left in this chapter.`;
+    },
+    ({ completedStages, totalStages }) =>
+      completedStages > 0
+        ? `You have cleared ${completedStages} of ${totalStages} Academy stages. Every stage sharpens a new pattern.`
+        : 'Take stages in order — each unlock layers smoothly onto keys you have already practiced.',
+    () => 'Hit both the accuracy threshold and steady rhythm to earn more stars on any stage.',
+  ],
+  chapter_complete: [
+    ({ sectionTitle }) =>
+      `${sectionTitle || 'Chapter'} mastered! Replay any stage for higher stars or advance onward.`,
+    () => 'Chapter badge cleared! Steady accuracy carried you cleanly through every milestone.',
+    () => 'Every key in this section is now part of your muscle memory — ready for the next chapter!',
+  ],
+  locked_stage: [
+    () => 'This challenge unlocks right after you clear the previous stage’s accuracy goal.',
+    () => 'Warm up one step earlier first — once you pass it, the path opens right away!',
+  ],
+  practice_reminder: [
+    ({ streakDays }) =>
+      streakDays > 0
+        ? `Keep your ${streakDays}-day streak shining with just a few calm minutes today.`
+        : 'Short, relaxed warm-ups teach your fingers the keyboard faster than cramming.',
+    () => 'Take a short break if your hands feel tired — precision always beats tense speed.',
+  ],
+};
+
+export const PIP_CONTEXT_DIALOGUE = {
+  keyboard_guidance: [
+    'Keep index fingers resting lightly on the F and J bumps — let them anchor your hands without looking down!',
+    'When typing capital letters or symbols, hold Shift with the opposite pinky so both hands stay balanced.',
+    'Follow the finger highlight dots under each key: steady reach patterns prevent awkward finger hops.',
+    'Use your thumb lightly on Spacebar and return drifting fingers back to home row between words.',
+  ],
+  weak_keys: [
+    ({ weakestKey, weakestAcc }) =>
+      weakestKey
+        ? `Telemetry spotted "${weakestKey.toUpperCase()}" at ${weakestAcc}% accuracy — slow down slightly on that reach in a quick drill!`
+        : 'Once a key hits 10 attempts across Quick Tests or Lessons, I will flag it automatically with real numbers.',
+    ({ slowBigram }) =>
+      slowBigram
+        ? `Transition "${slowBigram}" took a beat longer than average — rhythmic drill pairs will smooth it right out!`
+        : 'Click any tinted key on the heatmap to inspect your exact attempt count, accuracy, and launch a targeted drill.',
+    () => 'No guessing here: I only mark keys as weak after at least 10 recorded keystrokes so single slips never skew your stats.',
+  ],
+  empty_sessions: [
+    'Take your first Quick Test or Academy Stage to start logging real WPM, accuracy, and key latency!',
+    'Just 30 seconds gives us baseline speed and keystroke data — nothing here is ever faked.',
+  ],
+  empty_passages: [
+    'Paste lecture notes, favorite quotes, or code snippets — or copy prose and CS starters from Starter Packs!',
+    'Custom passages track WPM separately and support auto-indent when practicing JavaScript, C++, or Python.',
+  ],
+  locked_stage: [
+    ({ previousLabel }) =>
+      `Finish ${previousLabel || 'the preceding lesson'} smoothly to unlock this stage!`,
+    () => 'Passing the accuracy check on the previous lesson unlocks this path immediately.',
+  ],
+  missions_tip: [
+    () => 'Complete Quick Tests, Lessons, or Games to charge today’s Daily Missions and claim bonus XP.',
+  ],
+};
+
+function computeSeedIndex(poolLength, seedKey = '', rotationStep = 0) {
+  if (poolLength <= 0) return 0;
+  let hash = 0;
+  const str = String(seedKey || 'default');
+  for (let i = 0; i < str.length; i += 1) {
+    hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+  }
+  return (hash + Math.max(0, Number(rotationStep) || 0)) % poolLength;
+}
+
+/**
+ * Deterministic contextual line picker (never calls Math.random() during render).
+ */
+export function pickContextualDialogue(contextKey, context = {}, rotationStep = 0) {
+  const pool = HANA_CONTEXT_DIALOGUE[contextKey];
+  if (!pool || pool.length === 0) {
+    return HANA_CONTEXT_DIALOGUE.dashboard_welcome[0](context);
+  }
+  const greeting = getTimeGreeting(context.hour);
+  const fullCtx = { greeting, ...context };
+  const idx = computeSeedIndex(
+    pool.length,
+    `${contextKey}:${context.seed || context.dateKey || context.stageNumber || context.totalSessions || 0}`,
+    rotationStep
+  );
+  const entry = pool[idx];
+  return typeof entry === 'function' ? entry(fullCtx) : entry;
+}
+
+export function pickPipDialogue(contextKey, context = {}, rotationStep = 0) {
+  const pool = PIP_CONTEXT_DIALOGUE[contextKey];
+  if (!pool || pool.length === 0) {
+    return PIP_CONTEXT_DIALOGUE.keyboard_guidance[0];
+  }
+  const idx = computeSeedIndex(
+    pool.length,
+    `${contextKey}:${context.seed || context.weakestKey || context.totalSessions || 0}`,
+    rotationStep
+  );
+  const entry = pool[idx];
+  return typeof entry === 'function' ? entry(context) : entry;
+}
+

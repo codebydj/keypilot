@@ -8,7 +8,7 @@ import { ALL_STAGES, isStageUnlocked } from '../data/curriculum';
 import { getLocalDateKey } from '../data/missions/dailyMissions';
 import { buildTodaysPlan } from '../utils/todayPlan';
 import { computeWeeklyReview } from '../utils/features6E4';
-import { resolveHanaSituation } from '../data/companion/dialogue';
+import { resolveHanaSituation, pickContextualDialogue } from '../data/companion/dialogue';
 import { Card } from '../components/ui';
 import { BreakReminderBanner } from '../components/common/BreakReminderBanner';
 import { ActivityCalendar } from '../components/gamification/ActivityCalendar';
@@ -108,9 +108,27 @@ export function Dashboard() {
   });
   const hanaMessage =
     companionMood?.message ||
-    (hasProgress
-      ? `Last session: ${summary.latestWpm} WPM. Ready for ${continueTarget.subtitle}?`
-      : 'Start with Stage 1 to build comfortable home-row muscle memory.');
+    pickContextualDialogue('dashboard_welcome', {
+      hasProgress,
+      latestWpm: summary.latestWpm,
+      avgAccuracy: summary.avgAccuracy,
+      streakDays: streaks?.currentStreak ?? summary.streakDays ?? 0,
+      nextTitle: continueTarget.subtitle,
+      dateKey: todayKey,
+      totalSessions: summary.totalSessions,
+    });
+  const practiceReminder = pickContextualDialogue('practice_reminder', {
+    streakDays: streaks?.currentStreak ?? summary.streakDays ?? 0,
+    dateKey: todayKey,
+    totalSessions: summary.totalSessions,
+  });
+  const motivationTip = pickContextualDialogue('dashboard_motivation', {
+    avgAccuracy: summary.avgAccuracy,
+    latestWpm: summary.latestWpm,
+    bestWpm: summary.bestWpm,
+    dateKey: todayKey,
+    totalSessions: summary.totalSessions,
+  });
 
   return (
     <div className="kp-density-stack">
@@ -119,6 +137,7 @@ export function Dashboard() {
         hasProgress={hasProgress}
         hanaExpression={hanaExpression}
         hanaMessage={hanaMessage}
+        reminderText={practiceReminder}
         levelInfo={levelInfo}
         continueTarget={continueTarget}
         onContinue={() => navigate(continueTarget.to)}
@@ -130,6 +149,7 @@ export function Dashboard() {
         stage={activeStage}
         completedStages={completedStages}
         totalStages={ALL_STAGES.length}
+        motivationTip={motivationTip}
         onStartStage={() =>
           navigate(activeStage ? `/academy/${activeStage.id}` : '/lessons')
         }
