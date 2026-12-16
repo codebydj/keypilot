@@ -75,7 +75,7 @@ export function computeRecommendedStage({
       stage: lastStage,
       isNewUser: false,
       allCompleted: true,
-      reason: 'All 600 Academy stages completed! Replay any stage to aim for 5-star mastery.',
+      reason: `All ${stages.length} Academy stages completed! Replay any stage to aim for 5-star mastery.`,
     };
   }
 

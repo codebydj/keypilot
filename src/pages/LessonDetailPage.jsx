@@ -358,6 +358,7 @@ export function LessonDetailPage() {
     <div className="space-y-1.5">
       <VirtualKeyboard
         nextChar={nextChar}
+        upcomingChar={lesson.text[engine.typedText.length + 1] || null}
         showFingerColors={settings.showFingerHints}
         respectDisplaySetting
         compact

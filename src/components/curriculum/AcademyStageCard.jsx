@@ -139,7 +139,9 @@ export function AcademyStageCard({
           </span>
         ) : (
           <span className="text-[11px] font-semibold" style={{ color: 'var(--kp-text-soft)' }}>
-            Goal: {stage.recommendedWpm} WPM • {stage.requiredAccuracy}%
+            {stage.exercises?.length ? `${stage.exercises.length} steps • ${stage.totalChars || 0}c • ` : ''}
+            {stage.recommendedWpm} WPM • {stage.requiredAccuracy}%
+            {progress?.legacyCompleted && !progress?.masteredInV2 ? ' • New Course' : ''}
           </span>
         )}
 

@@ -33,7 +33,7 @@ export function StagePreviewModal({ stage, progress, isOpen, onClose, onStart })
         {targetKeys.length > 0 && (
           <div className="space-y-1.5">
             <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--kp-text-soft)' }}>
-              Target Keys &amp; Skills
+              New Keys in Focus {Array.isArray(stage.previousKeys) && stage.previousKeys.length > 0 ? `(+${stage.previousKeys.length} Learned)` : ''}
             </div>
             <div className="flex flex-wrap gap-1.5">
               {targetKeys.slice(0, 10).map((k) => (
@@ -48,6 +48,28 @@ export function StagePreviewModal({ stage, progress, isOpen, onClose, onStart })
                 >
                   {k}
                 </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {Array.isArray(stage.exercises) && stage.exercises.length > 0 && (
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--kp-text-soft)' }}>
+              Stage Course Outline ({stage.exercises.length} Exercises • ~{stage.estimatedMinutes || 2} min)
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              {stage.exercises.map((ex, idx) => (
+                <div
+                  key={ex.id}
+                  className="rounded-lg border px-2.5 py-1.5 text-xs flex items-center justify-between gap-2"
+                  style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
+                >
+                  <span className="font-bold truncate">{idx + 1}. {ex.label}</span>
+                  <span className="text-[11px] font-mono-typing shrink-0" style={{ color: 'var(--kp-text-muted)' }}>
+                    {ex.charCount}c
+                  </span>
+                </div>
               ))}
             </div>
           </div>

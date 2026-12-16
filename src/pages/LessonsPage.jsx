@@ -12,29 +12,57 @@ import { useApp } from '../context/AppContext';
 import { useGamificationContext } from '../context/GamificationContext';
 import { useCurriculumProgress } from '../hooks/useCurriculumProgress';
 import { useAdaptiveLearning } from '../hooks/useAdaptiveLearning';
-import { computeRecommendedStage } from '../utils/lessonPresentation';
+import { computeMasteryRecommendation } from '../utils/masteryRecommendations';
 import { CategoryCard } from '../components/lessons/CategoryCard';
 import { LessonCard } from '../components/lessons/LessonCard';
 import { CurriculumSection } from '../components/curriculum/CurriculumSection';
 import { AcademyHero } from '../components/curriculum/AcademyHero';
 import { SceneBackdrop } from '../components/art/SceneBackdrop';
+import { CharacterDisplay } from '../components/companion/CharacterDisplay';
+import { MangaBubble } from '../components/companion/MangaBubble';
+import { pickYukiDialogue } from '../data/companion/dialogue';
 
 export function LessonsPage() {
   const navigate = useNavigate();
-  const { lessonsProgress, summary, animalRankStatus } = useApp();
+  const {
+    lessonsProgress,
+    summary,
+    animalRankStatus,
+    sessions,
+    keyboardStats,
+    adaptiveProgress,
+    timingStats,
+    revisionSchedule,
+  } = useApp();
   const { levelInfo } = useGamificationContext();
   const curriculum = useCurriculumProgress();
   const adaptive = useAdaptiveLearning();
 
   const recommendation = useMemo(
     () =>
-      computeRecommendedStage({
+      computeMasteryRecommendation({
         stages: ALL_STAGES,
         stageProgress: curriculum.stageProgress,
+        stageAttempts: curriculum.stageAttempts,
+        stageUnlocks: curriculum.stageUnlocks,
         isUnlockedFn: (s) =>
           isStageUnlocked(s, curriculum.stageProgress, curriculum.stageUnlocks),
+        sessions,
+        keyboardStats,
+        timingStats,
+        adaptiveProgress,
+        revisionSchedule,
       }),
-    [curriculum.stageProgress, curriculum.stageUnlocks]
+    [
+      curriculum.stageProgress,
+      curriculum.stageAttempts,
+      curriculum.stageUnlocks,
+      sessions,
+      keyboardStats,
+      timingStats,
+      adaptiveProgress,
+      revisionSchedule,
+    ]
   );
 
   const [viewMode, setViewMode] = useState('academy'); // 'academy' | 'classic'
@@ -101,7 +129,7 @@ export function LessonsPage() {
             Typing Academy &amp; Lessons
           </h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--kp-text-muted)' }}>
-            600-stage progressive academy plus 36 classic row-by-row lessons.
+            {ALL_STAGES.length}-stage progressive academy plus 36 classic row-by-row lessons.
           </p>
         </div>
 
@@ -126,7 +154,7 @@ export function LessonsPage() {
             }}
           >
             <Award className="w-3.5 h-3.5" aria-hidden="true" />
-            600-Stage Academy
+            {ALL_STAGES.length}-Stage Academy
           </button>
           <button
             type="button"
@@ -279,6 +307,32 @@ export function LessonsPage() {
               <h2 className="text-xl font-extrabold leading-snug">
                 Master one row at a time with guided, progressive drills.
               </h2>
+
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-1">
+                <CharacterDisplay
+                  character="codex"
+                  expression={completedTotal > 0 ? 'yuki-explain' : 'yuki-stand'}
+                  size={104}
+                  variant="main"
+                  animate="float"
+                  priority
+                  alt={completedTotal > 0 ? 'Yuki the Archivist explaining Classic lessons' : 'Yuki the Archivist'}
+                />
+                <div className="min-w-0 flex-1">
+                  <MangaBubble
+                    variant="teaching"
+                    tailPosition="left"
+                    speaker="Yuki • Archivist"
+                    badge="Row-by-Row Track"
+                    compact
+                  >
+                    {pickYukiDialogue({
+                      completedLessons: completedTotal,
+                      totalLessons: ALL_LESSONS.length,
+                    })}
+                  </MangaBubble>
+                </div>
+              </div>
 
               <progress
                 className="kp-progress"

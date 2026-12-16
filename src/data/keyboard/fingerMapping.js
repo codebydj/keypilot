@@ -1,4 +1,4 @@
-import { findKeyForChar } from './keyboardLayout.js';
+import { KEYBOARD_ROWS, findKeyForChar } from './keyboardLayout.js';
 
 export const FINGERS = {
   'left-pinky': {
@@ -207,6 +207,20 @@ export function getFingerForKey(baseKey) {
   return fingerId ? FINGERS[fingerId] : null;
 }
 
+function resolveRowMovement(keyId, requiresShift, finger) {
+  if (!keyId) return 'Home Row';
+  const rowIndex = KEYBOARD_ROWS.findIndex((row) => row.some((k) => k.id === keyId));
+  let base = 'Home Row';
+  if (keyId === 'Space') base = 'Thumb Tap';
+  else if (rowIndex === 0) base = 'Number Row ↑↑';
+  else if (rowIndex === 1) base = 'Reach Up ↑';
+  else if (rowIndex === 3) base = 'Reach Down ↓';
+  else if (finger && keyId.toLowerCase() !== `key${finger.homeKey.toLowerCase()}` && finger.homeKey !== ' ') {
+    base = 'Side Reach ↔';
+  }
+  return requiresShift ? `Shift + ${base}` : base;
+}
+
 export function getFingerGuidanceForChar(char) {
   if (!char) return null;
 
@@ -217,6 +231,7 @@ export function getFingerGuidanceForChar(char) {
       finger,
       requiresShift: false,
       shiftKeyId: null,
+      movement: 'Reach Right →',
       instruction: `Press Enter with your ${finger.label.toLowerCase()}`,
     };
   }
@@ -228,6 +243,7 @@ export function getFingerGuidanceForChar(char) {
       finger,
       requiresShift: false,
       shiftKeyId: null,
+      movement: 'Reach Left ←',
       instruction: `Press Tab with your ${finger.label.toLowerCase()}`,
     };
   }
@@ -247,6 +263,7 @@ export function getFingerGuidanceForChar(char) {
       : null;
 
   const shiftHandLabel = finger.hand === 'left' ? 'Right Shift' : 'Left Shift';
+  const movement = resolveRowMovement(keyObj.id, requiresShift, finger);
 
   let instruction =
     keyObj.key === ' '
@@ -263,6 +280,7 @@ export function getFingerGuidanceForChar(char) {
     requiresShift,
     shiftKeyId,
     shiftHandLabel: requiresShift ? shiftHandLabel : null,
+    movement,
     instruction,
   };
 }

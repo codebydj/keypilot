@@ -27,6 +27,7 @@ import { soundManager } from '../utils/soundManager';
 import { buildMistakeReplayPassage, summarizeMistakes } from '../utils/mistakeReplay';
 import { useTypingEngine } from '../hooks/useTypingEngine';
 import { CharacterDisplay } from '../components/companion/CharacterDisplay';
+import { MangaBubble } from '../components/companion/MangaBubble';
 import { Art } from '../components/art/Art';
 import { canShowSticker } from '../utils/artworkPolicy';
 import { BreakReminderBanner } from '../components/common/BreakReminderBanner';
@@ -319,20 +320,37 @@ export function ResultPage({ routeContext }) {
     topMistakes,
     reaction,
     extraStats,
+    exerciseResults,
+    recommendationText,
     navigation,
   } = payload;
 
+  const failedExerciseIndex = Array.isArray(exerciseResults)
+    ? exerciseResults.findIndex((ex) => ex && ex.passed === false)
+    : -1;
+
   const showStickers = canShowSticker(settings?.artworkLevel || 'full');
-  const celebrationSticker =
-    passed && (isPersonalBest || stars >= 5)
-      ? 'sticker.trophy'
-      : passed && stars >= 3
-      ? 'sticker.stars'
-      : null;
+  const celebrationSticker = !passed
+    ? 'sticker.sweat'
+    : xp?.leveledUp
+    ? 'sticker.sparkle'
+    : isPersonalBest || stars >= 5
+    ? 'sticker.trophy'
+    : stars >= 3
+    ? 'sticker.stars'
+    : 'sticker.thumbsup';
+
+  const resultBubbleVariant = !passed
+    ? 'warning'
+    : reaction?.expression === 'surprised'
+    ? 'surprise'
+    : isPersonalBest || stars >= 4
+    ? 'celebration'
+    : 'motivation';
 
   return (
     <div
-      className="min-h-dvh md:h-dvh md:overflow-hidden flex items-center justify-center px-3 sm:px-6 py-3 sm:py-4"
+      className="min-h-dvh flex items-center justify-center px-3 sm:px-6 py-3 sm:py-4"
       style={{ background: 'var(--kp-hero-gradient), var(--kp-bg)' }}
     >
       <div className="w-full max-w-5xl space-y-3">
@@ -455,10 +473,45 @@ export function ResultPage({ routeContext }) {
                     {formatDuration(metrics.elapsedSeconds)}
                   </div>
                   <div className="text-[11px]" style={{ color: 'var(--kp-text-muted)' }}>
-                    {extraStats?.label || `${metrics.totalKeystrokes} total keystrokes`}
+                    {extraStats?.label || `${metrics.correctKeystrokes} ok • ${metrics.incorrectKeystrokes} err • ${metrics.totalKeystrokes} keys`}
                   </div>
                 </div>
               </div>
+
+              {Array.isArray(exerciseResults) && exerciseResults.length > 0 && (
+                <div className="kp-glass-subtle rounded-xl p-2.5 space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold">
+                    <span style={{ color: 'var(--kp-text-soft)' }}>
+                      Exercise-by-Exercise Breakdown ({exerciseResults.length} steps)
+                    </span>
+                    {recommendationText && (
+                      <span style={{ color: 'var(--kp-accent)' }}>{recommendationText}</span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    {exerciseResults.map((ex, idx) => (
+                      <div
+                        key={ex.id || idx}
+                        className="rounded-lg border px-2 py-1 text-[11px] flex items-center justify-between gap-1"
+                        style={{
+                          backgroundColor: 'var(--kp-bg-elevated)',
+                          borderColor: ex.passed === false ? 'var(--kp-danger)' : 'var(--kp-border)',
+                        }}
+                      >
+                        <span className="font-bold truncate">
+                          {idx + 1}. {ex.label}
+                        </span>
+                        <span
+                          className="font-mono-typing font-extrabold shrink-0"
+                          style={{ color: ex.passed === false ? 'var(--kp-danger)' : 'var(--kp-success)' }}
+                        >
+                          {ex.accuracy}%
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Badges + Mistyped Keys/Bigrams Row */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
@@ -466,12 +519,17 @@ export function ResultPage({ routeContext }) {
                   <div className="flex items-center gap-2 min-w-0 flex-wrap">
                     <Award className="w-4 h-4 shrink-0 text-amber-500" aria-hidden="true" />
                     {newBadges?.length > 0 ? (
-                      newBadges.map((b) => (
-                        <Badge key={b.id} color="var(--kp-accent)">
-                          <Sparkles className="w-3 h-3" aria-hidden="true" />
-                          {b.name} (+{b.xp} XP)
-                        </Badge>
-                      ))
+                      <>
+                        {newBadges.slice(0, 3).map((b) => (
+                          <Badge key={b.id} color="var(--kp-accent)">
+                            <Sparkles className="w-3 h-3" aria-hidden="true" />
+                            {b.name} (+{b.xp} XP)
+                          </Badge>
+                        ))}
+                        {newBadges.length > 3 && (
+                          <Badge>+{newBadges.length - 3} more</Badge>
+                        )}
+                      </>
                     ) : (
                       <span className="text-xs font-semibold" style={{ color: 'var(--kp-text-muted)' }}>
                         {xp?.reason ? `${xp.reason} (+${xp.amount} XP)` : `Error rate: ${metrics.errorPercentage}%`}
@@ -559,6 +617,7 @@ export function ResultPage({ routeContext }) {
                 expression={reaction?.expression || 'cheer'}
                 size={180}
                 variant="main"
+                animate={passed ? 'celebrate' : 'float'}
                 priority
                 framed={false}
                 className="!h-[118px] md:!h-[180px]"
@@ -587,11 +646,15 @@ export function ResultPage({ routeContext }) {
                   </p>
                 </button>
               ) : (
-                <div className="flex-1 md:flex-initial min-w-0 space-y-1">
-                  <Badge>Hana • Instructor</Badge>
-                  <p className="text-xs font-semibold leading-snug" style={{ color: 'var(--kp-text-muted)' }}>
+                <div className="flex-1 md:flex-initial min-w-0 w-full">
+                  <MangaBubble
+                    variant={resultBubbleVariant}
+                    tailPosition="top"
+                    speaker="Hana"
+                    compact
+                  >
                     {reaction?.lines?.join(' ')}
-                  </p>
+                  </MangaBubble>
                 </div>
               )}
             </div>
@@ -644,6 +707,31 @@ export function ResultPage({ routeContext }) {
                   >
                     R
                   </kbd>
+                </button>
+              )}
+
+              {routeContext === 'stage' && failedExerciseIndex !== -1 && navigation?.retry?.to && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    flushAllDeferredPersistenceSync();
+                    navigate(navigation.retry.to, {
+                      replace: true,
+                      state: {
+                        retryExerciseIdx: failedExerciseIndex,
+                        prevExerciseResults: exerciseResults,
+                      },
+                    });
+                  }}
+                  className="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-extrabold cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--kp-typing-incorrect-bg)',
+                    borderColor: 'var(--kp-danger)',
+                    color: 'var(--kp-danger)',
+                  }}
+                >
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Retry Failed Ex {failedExerciseIndex + 1}</span>
                 </button>
               )}
             </div>

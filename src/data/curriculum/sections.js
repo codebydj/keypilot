@@ -1,3 +1,5 @@
+export const TOTAL_CURRICULUM_STAGES = 684;
+
 export const CURRICULUM_SECTIONS = [
   {
     id: 'intro-home-row',
@@ -134,11 +136,11 @@ export const CURRICULUM_SECTIONS = [
   {
     id: 'speed-accuracy-mastery',
     title: 'Speed & Accuracy Mastery',
-    rangeLabel: 'Stages 551–600',
+    rangeLabel: 'Stages 551–684',
     startStage: 551,
-    endStage: 600,
+    endStage: 684,
     difficulty: 'Mastery',
-    description: 'High-precision speed sprints, accuracy gauntlets, and final mastery exams.',
+    description: 'High-precision speed sprints, mixed real-world fluency synthesis, and final 684 mastery exams.',
     keys: ['Mastery'],
     baseWpm: 52,
     baseAccuracy: 95,

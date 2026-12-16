@@ -55,24 +55,73 @@ export default function App() {
                 <AppErrorBoundary>
                   <Suspense fallback={<RouteFallback />}>
                     <Routes>
-                      <Route path="/" element={<Dashboard />} />
+                      <Route
+                        path="/"
+                        element={
+                          <Suspense fallback={<RouteFallback section="dashboard" />}>
+                            <Dashboard />
+                          </Suspense>
+                        }
+                      />
                       <Route path="/quick-test" element={<QuickTest />} />
-                      <Route path="/lessons" element={<LessonsPage />} />
+                      <Route
+                        path="/lessons"
+                        element={
+                          <Suspense fallback={<RouteFallback section="lessons" />}>
+                            <LessonsPage />
+                          </Suspense>
+                        }
+                      />
                       <Route path="/lessons/:lessonId/result" element={<ResultPage routeContext="lesson" />} />
-                      <Route path="/lessons/:lessonId" element={<LessonDetailPage />} />
+                      <Route
+                        path="/lessons/:lessonId"
+                        element={
+                          <Suspense fallback={<RouteFallback section="lessons" />}>
+                            <LessonDetailPage />
+                          </Suspense>
+                        }
+                      />
                       <Route path="/passages" element={<PassagesPage />} />
                       <Route path="/programmer" element={<ProgrammerPage />} />
                       <Route path="/academy/:stageId/result" element={<ResultPage routeContext="stage" />} />
-                      <Route path="/academy/:stageId" element={<StageDetailPage />} />
+                      <Route
+                        path="/academy/:stageId"
+                        element={
+                          <Suspense fallback={<RouteFallback section="lessons" />}>
+                            <StageDetailPage />
+                          </Suspense>
+                        }
+                      />
                       <Route path="/quick-test/result" element={<ResultPage routeContext="quick-test" />} />
                       <Route path="/play/result" element={<ResultPage routeContext="play" />} />
                       <Route path="/keyboard" element={<KeyboardPage />} />
                       <Route path="/weak-keys" element={<WeakKeysPage />} />
-                      <Route path="/analytics" element={<AnalyticsPage />} />
-                      <Route path="/achievements" element={<AchievementsPage />} />
+                      <Route
+                        path="/analytics"
+                        element={
+                          <Suspense fallback={<RouteFallback section="analytics" />}>
+                            <AnalyticsPage />
+                          </Suspense>
+                        }
+                      />
+                      <Route
+                        path="/achievements"
+                        element={
+                          <Suspense fallback={<RouteFallback section="achievements" />}>
+                            <AchievementsPage />
+                          </Suspense>
+                        }
+                      />
                       <Route path="/daily-missions" element={<DailyMissionsPage />} />
                       <Route path="/inventory" element={<InventoryPage />} />
-                      <Route path="/games" element={<GamesPage />} />
+                      <Route
+                        path="/games"
+                        element={
+                          <Suspense fallback={<RouteFallback section="games" />}>
+                            <GamesPage />
+                          </Suspense>
+                        }
+                      />
                       <Route path="/settings" element={<SettingsPage />} />
                       <Route path="*" element={<NotFoundPage />} />
                     </Routes>

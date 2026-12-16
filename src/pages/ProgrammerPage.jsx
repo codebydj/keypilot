@@ -7,6 +7,8 @@ import { getSymbolComboGuide } from '../data/keyboard/fingerMapping';
 import { PageHeader, Card, Badge, StatTile } from '../components/ui';
 import { PassageRunner } from '../components/passages/PassageRunner';
 import { PipCompanion } from '../components/companion/PipCompanion';
+import { BannerStrip } from '../components/art/BannerStrip';
+import { resolveAvailableBanner } from '../utils/artworkPolicy';
 
 const LEVEL_FILTERS = [
   { id: 'all', label: 'All Levels' },
@@ -122,11 +124,16 @@ export function ProgrammerPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Programmer Mode"
-        subtitle="Master programming symbols, Shift combos, matched brackets, and real C++, JS, and Python code."
-        icon={Code2}
-      />
+      <BannerStrip
+        bannerId={resolveAvailableBanner('banner.programmer', 'banner.night')}
+        heightClass="min-h-24 py-3"
+      >
+        <PageHeader
+          title="Programmer Mode"
+          subtitle="Master programming symbols, Shift combos, matched brackets, and real C++, JS, and Python code."
+          icon={Code2}
+        />
+      </BannerStrip>
 
       {/* Real Code Metrics Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect, useMemo, startTransition } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Lock } from 'lucide-react';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { ArrowLeft, Lock, CheckCircle2, AlertCircle, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
 import {
   ALL_STAGES,
   getStageById,
@@ -10,6 +10,8 @@ import {
 } from '../data/curriculum';
 import { evaluateStageResult } from '../utils/scoreCalculator';
 import { buildResultPayload, predictNewBadgesInMemory } from '../utils/resultBuilder';
+import { buildAdaptiveStageContext } from '../utils/adaptiveStageHelper';
+import { calculateTypingMetrics, formatDuration } from '../utils/typingMetrics';
 import { saveLastResult } from '../utils/storage';
 import {
   scheduleDeferredTask,
@@ -25,11 +27,33 @@ import { VirtualKeyboard } from '../components/keyboard/VirtualKeyboard';
 import { HanaPanelCompact } from '../components/companion/HanaPanel';
 import { CharacterDisplay } from '../components/companion/CharacterDisplay';
 import { pickContextualDialogue } from '../data/companion/dialogue';
-import { formatDuration } from '../utils/typingMetrics';
+
+function aggregateExerciseMetrics(resultsList) {
+  const valid = resultsList.filter(Boolean);
+  const correctChars = valid.reduce((s, r) => s + (Number(r.correctChars) || 0), 0);
+  const correctKeystrokes = valid.reduce((s, r) => s + (Number(r.correctKeystrokes) || 0), 0);
+  const incorrectKeystrokes = valid.reduce((s, r) => s + (Number(r.incorrectKeystrokes) || 0), 0);
+  const elapsedSeconds = Math.max(
+    1,
+    valid.reduce((s, r) => s + (Number(r.elapsedSeconds) || 0), 0)
+  );
+  const combined = calculateTypingMetrics({
+    correctChars,
+    correctKeystrokes,
+    incorrectKeystrokes,
+    elapsedSeconds,
+  });
+  return {
+    ...combined,
+    usedBackspace: valid.some((r) => Boolean(r.usedBackspace)),
+    typedSecretCallsign: valid.some((r) => Boolean(r.typedSecretCallsign)),
+  };
+}
 
 export function StageDetailPage() {
   const { stageId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const {
     settings,
     sessions,
@@ -38,6 +62,8 @@ export function StageDetailPage() {
     stageAttempts,
     stageUnlocks,
     keyboardStats,
+    timingStats,
+    adaptiveProgress,
     recordStageResult,
     recordKeyAttempt,
     getKeyboardStatsSnapshot,
@@ -57,11 +83,77 @@ export function StageDetailPage() {
   const prevStage = stageIdx > 0 ? ALL_STAGES[stageIdx - 1] : null;
   const unlocked = stage ? isStageUnlocked(stage, stageProgress, stageUnlocks) : false;
 
+  const adaptiveContext = useMemo(
+    () =>
+      buildAdaptiveStageContext({
+        stage,
+        keyboardStats,
+        adaptiveProgress,
+        timingStats,
+        sessions,
+      }),
+    [stage, keyboardStats, adaptiveProgress, timingStats, sessions]
+  );
+
+  const [includeAdaptiveDrill, setIncludeAdaptiveDrill] = useState(false);
+  const [showLearnedKeys, setShowLearnedKeys] = useState(false);
+
+  const exercisesList = useMemo(() => {
+    if (!stage) return [];
+    const base = Array.isArray(stage.exercises) && stage.exercises.length > 0
+      ? stage.exercises
+      : [{ id: 'ex-1', type: 'practice', label: 'Main Exercise', instructions: stage.objective, text: stage.exerciseText, targetAccuracy: stage.requiredAccuracy, targetWpm: stage.recommendedWpm }];
+
+    if (includeAdaptiveDrill && adaptiveContext.reinforcementWords) {
+      return [
+        {
+          id: 'ex-adaptive',
+          type: 'adaptive',
+          label: 'Adaptive Review',
+          instructions: `Strengthen your weaker keys (${adaptiveContext.weakStageKeys.map((k) => k.key.toUpperCase()).join(', ')}) within learned keys.`,
+          text: adaptiveContext.reinforcementWords,
+          targetAccuracy: stage.requiredAccuracy,
+          targetWpm: adaptiveContext.adjustedTargetWpm,
+        },
+        ...base,
+      ];
+    }
+    return base;
+  }, [stage, includeAdaptiveDrill, adaptiveContext]);
+
+  const initialExerciseIdx =
+    typeof location.state?.retryExerciseIdx === 'number' &&
+    location.state.retryExerciseIdx >= 0 &&
+    location.state.retryExerciseIdx < Math.max(1, exercisesList.length)
+      ? location.state.retryExerciseIdx
+      : 0;
+
+  const [exerciseIdx, setExerciseIdx] = useState(initialExerciseIdx);
+  const [exerciseResults, setExerciseResults] = useState(() =>
+    Array.isArray(location.state?.prevExerciseResults) ? location.state.prevExerciseResults : []
+  );
+  const [transitionNote, setTransitionNote] = useState('');
+
+  const exerciseResultsRef = useRef(exerciseResults);
+  exerciseResultsRef.current = exerciseResults;
   const submittedRunRef = useRef(false);
   const navigatingToResultRef = useRef(false);
   const sessionMistakesRef = useRef([]);
 
   useEffect(() => {
+    const startIdx =
+      typeof location.state?.retryExerciseIdx === 'number' &&
+      location.state.retryExerciseIdx >= 0
+        ? location.state.retryExerciseIdx
+        : 0;
+    const prevRes = Array.isArray(location.state?.prevExerciseResults)
+      ? location.state.prevExerciseResults
+      : [];
+    setIncludeAdaptiveDrill(false);
+    setExerciseIdx(startIdx);
+    setExerciseResults(prevRes);
+    exerciseResultsRef.current = prevRes;
+    setTransitionNote('');
     submittedRunRef.current = false;
     navigatingToResultRef.current = false;
     sessionMistakesRef.current = [];
@@ -70,7 +162,9 @@ export function StageDetailPage() {
         flushAllDeferredPersistenceSync();
       }
     };
-  }, [stageId]);
+  }, [stageId, location.state?.retryExerciseIdx]);
+
+  const activeExercise = exercisesList[exerciseIdx] || exercisesList[0] || null;
 
   const handleKeyAttempt = useCallback(
     ({ expectedChar, typedChar, isCorrect, position, word }) => {
@@ -94,42 +188,44 @@ export function StageDetailPage() {
     [recordKeyAttempt, soundSettings, recordMistake, stage]
   );
 
-  const handleComplete = useCallback(
-    (metrics) => {
+  const finalizeStageCompletion = useCallback(
+    (finalResultsList, lastTimingSummary = null) => {
       if (!stage || submittedRunRef.current) return;
       submittedRunRef.current = true;
 
+      const combinedMetrics = aggregateExerciseMetrics(finalResultsList);
       const prevRecord = stageProgress[stage.id] || {};
       const prevBestScore = prevRecord.bestScore || 0;
+      const targetWpmForEval = adaptiveContext.adjustedTargetWpm || stage.recommendedWpm;
+
       const evaluation = evaluateStageResult({
-        wpm: metrics.wpm,
-        accuracy: metrics.accuracy,
-        errorPercentage: metrics.errorPercentage,
+        wpm: combinedMetrics.wpm,
+        accuracy: combinedMetrics.accuracy,
+        errorPercentage: combinedMetrics.errorPercentage,
         requiredAccuracy: stage.requiredAccuracy,
-        recommendedWpm: stage.recommendedWpm,
+        recommendedWpm: targetWpmForEval,
         accuracyPriority: stage.accuracyPriority,
       });
 
       const isPersonalBest = prevBestScore > 0 && evaluation.score > prevBestScore;
       const sessionId = `stage_${stage.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      const noBackspace = !metrics.usedBackspace;
-      const typedSecret = metrics.typedSecretCallsign;
 
       const predictedStageProgress = {
         ...stageProgress,
         [stage.id]: {
           ...prevRecord,
           completed: Boolean(prevRecord.completed || evaluation.passed),
-          bestWpm: Math.max(prevRecord.bestWpm || 0, metrics.wpm || 0),
-          bestAccuracy: Math.max(prevRecord.bestAccuracy || 0, metrics.accuracy || 0),
+          masteredInV2: Boolean(prevRecord.masteredInV2 || evaluation.passed),
+          bestWpm: Math.max(prevRecord.bestWpm || 0, combinedMetrics.wpm || 0),
+          bestAccuracy: Math.max(prevRecord.bestAccuracy || 0, combinedMetrics.accuracy || 0),
           bestScore: Math.max(prevBestScore, evaluation.score || 0),
         },
       };
 
       const nextFlags = { ...(profile.flags || {}) };
       if (isPersonalBest) nextFlags.beatPersonalBestCount = (nextFlags.beatPersonalBestCount || 0) + 1;
-      if (noBackspace) nextFlags.hasNoBackspaceSession = true;
-      if (typedSecret) nextFlags.typedSecretCallsign = true;
+      if (!combinedMetrics.usedBackspace) nextFlags.hasNoBackspaceSession = true;
+      if (combinedMetrics.typedSecretCallsign) nextFlags.typedSecretCallsign = true;
 
       const newBadges = predictNewBadgesInMemory({
         sessions,
@@ -138,11 +234,11 @@ export function StageDetailPage() {
           type: 'stage',
           stageId: stage.id,
           timestamp: new Date().toISOString(),
-          wpm: metrics.wpm,
-          accuracy: metrics.accuracy,
-          totalKeystrokes: metrics.totalKeystrokes,
-          incorrectKeystrokes: metrics.incorrectKeystrokes,
-          durationSeconds: Math.round(metrics.elapsedSeconds),
+          wpm: combinedMetrics.wpm,
+          accuracy: combinedMetrics.accuracy,
+          totalKeystrokes: combinedMetrics.totalKeystrokes,
+          incorrectKeystrokes: combinedMetrics.incorrectKeystrokes,
+          durationSeconds: Math.round(combinedMetrics.elapsedSeconds),
         },
         lessonsProgress,
         stageProgress: predictedStageProgress,
@@ -156,9 +252,15 @@ export function StageDetailPage() {
       const nextLockedReason =
         nextStage && !evaluation.passed
           ? `Reach ${stage.requiredAccuracy}% accuracy${
-              !stage.accuracyPriority ? ` and ${Math.max(5, Math.floor(stage.recommendedWpm * 0.7))}+ WPM` : ''
+              !stage.accuracyPriority ? ` and ${Math.max(5, Math.floor(targetWpmForEval * 0.7))}+ WPM` : ''
             } to unlock Stage ${nextStage.stageNumber}`
           : null;
+
+      const recommendationText =
+        adaptiveContext.recommendedReviewMessage ||
+        (evaluation.passed && nextStage
+          ? `Unlocked Stage ${nextStage.stageNumber}: ${nextStage.title}`
+          : 'Retry any lower-accuracy exercise step below before advancing.');
 
       const payload = buildResultPayload({
         context: 'stage',
@@ -167,7 +269,7 @@ export function StageDetailPage() {
         badgeLabel: `Stage ${stage.stageNumber} • ${stage.difficulty}`,
         title: stage.title,
         subtitle: stage.sectionTitle,
-        metrics,
+        metrics: combinedMetrics,
         evaluation,
         previousWpm: prevRecord.bestWpm || null,
         previousAccuracy: prevRecord.bestAccuracy || null,
@@ -175,7 +277,7 @@ export function StageDetailPage() {
         isPersonalBest,
         requirements: {
           requiredAccuracy: stage.requiredAccuracy,
-          recommendedWpm: stage.recommendedWpm,
+          recommendedWpm: targetWpmForEval,
           metAccuracy: evaluation.metAccuracy,
           metSpeed: evaluation.metSpeed,
           evaluationMessage: evaluation.message,
@@ -184,8 +286,10 @@ export function StageDetailPage() {
         xpId: stage.id,
         xpProfile: profile,
         newBadges,
-        timingSummary: metrics.timingSummary,
+        timingSummary: lastTimingSummary,
         sessionMistakes: sessionMistakesRef.current,
+        exerciseResults: finalResultsList,
+        recommendationText,
         primaryAction: nextStage
           ? {
               label: `Next Stage (${nextStage.stageNumber})`,
@@ -209,7 +313,9 @@ export function StageDetailPage() {
 
       scheduleDeferredTask(sessionId, (isSyncFlush) => {
         const persistWork = () => {
-          recordStageResult(stage, evaluation, metrics, sessionId);
+          recordStageResult(stage, evaluation, combinedMetrics, sessionId, {
+            exerciseResults: finalResultsList,
+          });
           recordActivityOutcome({
             type: 'stage',
             id: stage.id,
@@ -217,8 +323,8 @@ export function StageDetailPage() {
             passed: evaluation.passed,
             stars: evaluation.stars,
             improved: isPersonalBest,
-            noBackspace,
-            typedSecret,
+            noBackspace: !combinedMetrics.usedBackspace,
+            typedSecret: combinedMetrics.typedSecretCallsign,
           });
         };
 
@@ -235,12 +341,13 @@ export function StageDetailPage() {
     [
       stage,
       stageProgress,
+      adaptiveContext,
+      profile,
       sessions,
       lessonsProgress,
       stageAttempts,
-      keyboardStats,
+      getKeyboardStatsSnapshot,
       streaks.longestStreak,
-      profile,
       achievementsState,
       nextStage,
       recordStageResult,
@@ -249,13 +356,60 @@ export function StageDetailPage() {
     ]
   );
 
+  const engineResetRef = useRef(null);
+
+  const handleExerciseComplete = useCallback(
+    (metrics) => {
+      if (!stage || !activeExercise || submittedRunRef.current) return;
+
+      const exPassed = metrics.accuracy >= Math.max(70, (activeExercise.targetAccuracy || stage.requiredAccuracy) - 4);
+      const stepRecord = {
+        id: activeExercise.id,
+        label: activeExercise.label,
+        type: activeExercise.type,
+        wpm: metrics.wpm,
+        accuracy: metrics.accuracy,
+        correctChars: metrics.correctChars,
+        correctKeystrokes: metrics.correctKeystrokes,
+        incorrectKeystrokes: metrics.incorrectKeystrokes,
+        totalKeystrokes: metrics.totalKeystrokes,
+        elapsedSeconds: metrics.elapsedSeconds,
+        usedBackspace: metrics.usedBackspace,
+        typedSecretCallsign: metrics.typedSecretCallsign,
+        passed: exPassed,
+      };
+
+      const nextResults = [...exerciseResultsRef.current];
+      nextResults[exerciseIdx] = stepRecord;
+      exerciseResultsRef.current = nextResults;
+      setExerciseResults(nextResults);
+
+      // Find next incomplete exercise (supports linear advance or finishing after retrying 1 failed step)
+      const nextIncompleteIdx = exercisesList.findIndex((_, idx) => idx > exerciseIdx && !nextResults[idx]);
+      const anyMissingEarlierIdx = exercisesList.findIndex((_, idx) => !nextResults[idx]);
+      const nextTargetIdx = nextIncompleteIdx !== -1 ? nextIncompleteIdx : anyMissingEarlierIdx;
+
+      if (nextTargetIdx !== -1) {
+        setTransitionNote(
+          `${activeExercise.label} completed at ${metrics.wpm} WPM (${metrics.accuracy}% acc). Continuing to ${exercisesList[nextTargetIdx].label}!`
+        );
+        setExerciseIdx(nextTargetIdx);
+        engineResetRef.current?.();
+      } else {
+        finalizeStageCompletion(nextResults, metrics.timingSummary);
+      }
+    },
+    [stage, activeExercise, exerciseIdx, exercisesList, finalizeStageCompletion]
+  );
+
   const engine = useTypingEngine({
-    passageText: stage && unlocked ? stage.exerciseText : '',
+    passageText: stage && unlocked && activeExercise ? activeExercise.text : '',
     modeSeconds: 0,
-    onComplete: handleComplete,
+    onComplete: handleExerciseComplete,
     onKeyAttempt: handleKeyAttempt,
     stopOnError: Boolean(settings.stopOnError),
   });
+  engineResetRef.current = engine.reset;
 
   const sectionStages = useMemo(
     () => (stage ? getStagesBySection(stage.sectionId) : []),
@@ -337,27 +491,145 @@ export function StageDetailPage() {
     );
   }
 
-  const remainingChars = Math.max(0, stage.exerciseText.length - engine.typedText.length);
-  const progressPct = stage.exerciseText.length
-    ? Math.round((engine.typedText.length / stage.exerciseText.length) * 100)
-    : 0;
-  const nextChar = stage.exerciseText[engine.typedText.length] || null;
+  const currentExText = activeExercise?.text || '';
+  const remainingChars = Math.max(0, currentExText.length - engine.typedText.length);
+  const completedCount = exercisesList.filter((_, idx) => Boolean(exerciseResults[idx])).length;
+  const currentFrac = currentExText.length ? engine.typedText.length / currentExText.length : 0;
+  const stageProgressPct = Math.min(
+    100,
+    Math.round(((completedCount + (exerciseResults[exerciseIdx] ? 0 : currentFrac)) / Math.max(1, exercisesList.length)) * 100)
+  );
+  const nextChar = currentExText[engine.typedText.length] || null;
+  const upcomingChar = currentExText[engine.typedText.length + 1] || null;
 
-  const handleRestart = () => {
+  const handleRestartStage = () => {
     flushAllDeferredPersistenceSync();
     submittedRunRef.current = false;
     sessionMistakesRef.current = [];
+    setExerciseIdx(0);
+    setExerciseResults([]);
+    exerciseResultsRef.current = [];
+    setTransitionNote('');
+    engine.reset();
+  };
+
+  const handleSelectExercise = (idx) => {
+    if (idx < 0 || idx >= exercisesList.length) return;
+    setExerciseIdx(idx);
+    setTransitionNote('');
     engine.reset();
   };
 
   const statsRow = (
     <div className="space-y-1.5">
+      {/* Compact Stage Course Context + Exercise Stepper */}
+      <div
+        className="rounded-xl border px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+        style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
+      >
+        <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="font-bold truncate" style={{ color: 'var(--kp-text)' }}>
+            {stage.objective}
+          </span>
+          {Array.isArray(stage.newKeys) && stage.newKeys.length > 0 && (
+            <span className="inline-flex items-center gap-1 shrink-0" style={{ color: 'var(--kp-text-muted)' }}>
+              <span className="text-[10px] font-bold uppercase">Focus:</span>
+              {stage.newKeys.slice(0, 6).map((k) => (
+                <kbd
+                  key={k}
+                  className="px-1.5 py-0.5 rounded border text-[10px] font-mono-typing font-extrabold"
+                  style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)', color: 'var(--kp-accent)' }}
+                >
+                  {k === ' ' ? '␣' : k.toUpperCase()}
+                </kbd>
+              ))}
+            </span>
+          )}
+          {Array.isArray(stage.previousKeys) && stage.previousKeys.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowLearnedKeys((v) => !v)}
+              className="text-[11px] font-semibold inline-flex items-center gap-0.5 cursor-pointer shrink-0"
+              style={{ color: 'var(--kp-text-soft)' }}
+            >
+              <span>Learned: {stage.previousKeys.length}</span>
+              {showLearnedKeys ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            </button>
+          )}
+        </div>
+
+        {/* Multi-Exercise Stepper */}
+        <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Stage exercises">
+          {exercisesList.map((ex, idx) => {
+            const done = exerciseResults[idx];
+            const isActive = idx === exerciseIdx;
+            return (
+              <button
+                key={ex.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => handleSelectExercise(idx)}
+                className="px-2 py-0.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                style={{
+                  backgroundColor: isActive ? 'var(--kp-accent)' : 'var(--kp-bg-subtle)',
+                  borderColor: isActive
+                    ? 'var(--kp-accent)'
+                    : done
+                    ? done.passed
+                      ? 'var(--kp-success)'
+                      : 'var(--kp-danger)'
+                    : 'var(--kp-border)',
+                  color: isActive ? 'var(--kp-accent-contrast)' : 'var(--kp-text)',
+                }}
+              >
+                {done && (done.passed ? <CheckCircle2 className="w-3 h-3" /> : <AlertCircle className="w-3 h-3" />)}
+                <span>{idx + 1}. {ex.label}</span>
+              </button>
+            );
+          })}
+          {adaptiveContext.reinforcementWords && !includeAdaptiveDrill && (
+            <button
+              type="button"
+              onClick={() => {
+                setIncludeAdaptiveDrill(true);
+                setExerciseIdx(0);
+                setExerciseResults([]);
+                exerciseResultsRef.current = [];
+                engine.reset();
+              }}
+              className="px-2 py-0.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+              style={{ borderColor: 'var(--kp-accent-pink)', color: 'var(--kp-accent-pink)' }}
+              title={adaptiveContext.recommendedReviewMessage || 'Add adaptive weak-key warm-up'}
+            >
+              <Sparkles className="w-3 h-3" aria-hidden="true" />
+              <span>+Weak-Key Review</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {showLearnedKeys && (
+        <div
+          className="rounded-xl border px-3 py-1.5 text-[11px] flex flex-wrap items-center gap-1.5"
+          style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)', color: 'var(--kp-text-muted)' }}
+        >
+          <span className="font-bold">Cumulative Learned Keys:</span>
+          {stage.learnedKeys.slice(0, 36).map((k) => (
+            <span key={k} className="px-1.5 py-0.5 rounded border font-mono-typing" style={{ borderColor: 'var(--kp-border)' }}>
+              {k.toUpperCase()}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Compact Live KPIs */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {[
           { label: 'Live WPM', value: engine.liveMetrics.wpm },
           { label: 'Accuracy', value: `${engine.liveMetrics.accuracy}%` },
-          { label: 'Remaining', value: remainingChars },
-          { label: 'Goal', value: `${stage.requiredAccuracy}%` },
+          { label: 'Errors / Left', value: `${engine.liveMetrics.incorrectKeystrokes} / ${remainingChars}` },
+          { label: `Step ${exerciseIdx + 1}/${exercisesList.length}`, value: `${stageProgressPct}%` },
         ].map((m) => (
           <div
             key={m.label}
@@ -373,10 +645,10 @@ export function StageDetailPage() {
       </div>
       <progress
         className="kp-progress"
-        value={progressPct}
+        value={stageProgressPct}
         max={100}
-        aria-valuenow={progressPct}
-        aria-label="Stage exercise progress"
+        aria-valuenow={stageProgressPct}
+        aria-label="Overall stage completion progress"
       />
     </div>
   );
@@ -385,18 +657,20 @@ export function StageDetailPage() {
     <div className="space-y-1.5">
       <VirtualKeyboard
         nextChar={nextChar}
+        upcomingChar={upcomingChar}
         showFingerColors={settings.showFingerHints}
         respectDisplaySetting
         compact
         showMergedFingerGuide
       />
-      <div className="hidden lg:block">
+      <div className="hidden [@media(min-height:820px)]:block">
         <HanaPanelCompact
           expression={engine.status === 'running' ? 'focused' : 'idle'}
           message={
-            engine.status === 'running'
-              ? `Target ${stage.requiredAccuracy}% accuracy — keep a calm rhythm!`
-              : `${stage.objective}`
+            transitionNote ||
+            (engine.status === 'running'
+              ? `${activeExercise?.label}: ${activeExercise?.instructions}`
+              : stage.keyGuidance || stage.objective)
           }
         />
       </div>
@@ -406,14 +680,14 @@ export function StageDetailPage() {
   return (
     <PracticeLayout
       title={`Stage ${stage.stageNumber}: ${stage.title}`}
-      badgeLabel={stage.difficulty}
+      badgeLabel={`${stage.unitTitle || stage.sectionTitle} • ${stage.difficulty}`}
       timerText={formatDuration(engine.elapsedSeconds)}
-      progressPct={progressPct}
+      progressPct={stageProgressPct}
       status={engine.status}
       onExit={() => navigate('/lessons')}
       onPause={engine.pause}
       onResume={engine.resume}
-      onRestart={handleRestart}
+      onRestart={handleRestartStage}
       prevTarget={
         prevStage
           ? {
@@ -441,10 +715,10 @@ export function StageDetailPage() {
       <TypingArea
         compact
         passage={{
-          id: stage.id,
-          category: stage.sectionTitle,
-          title: `Stage ${stage.stageNumber}: ${stage.title}`,
-          text: stage.exerciseText,
+          id: `${stage.id}-${activeExercise?.id || 'ex'}`,
+          category: `${activeExercise?.label || 'Exercise'} (${exerciseIdx + 1}/${exercisesList.length})`,
+          title: transitionNote || activeExercise?.instructions || stage.objective,
+          text: currentExText,
         }}
         typedText={engine.typedText}
         status={engine.status}

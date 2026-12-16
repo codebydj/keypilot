@@ -18,6 +18,8 @@ import { PracticeLayout } from '../components/layout/PracticeLayout';
 import { TypingArea } from '../components/typing/TypingArea';
 import { VirtualKeyboard } from '../components/keyboard/VirtualKeyboard';
 import { HanaPanelCompact } from '../components/companion/HanaPanel';
+import { PipCompanion } from '../components/companion/PipCompanion';
+import { pickMangaBubble } from '../data/companion/dialogue';
 import { PageHeader, Card, Badge } from '../components/ui';
 
 export function QuickTest() {
@@ -343,6 +345,7 @@ export function QuickTest() {
       <div className="space-y-1.5">
         <VirtualKeyboard
           nextChar={nextChar}
+          upcomingChar={passage.text[engine.typedText.length + 1] || null}
           showFingerColors={settings.showFingerHints}
           respectDisplaySetting
           compact
@@ -483,6 +486,16 @@ export function QuickTest() {
           </button>
         </div>
       </Card>
+
+      <PipCompanion
+        expression="idle"
+        bubbleVariant="motivation"
+        size={88}
+        variant="main"
+        title="Pip • Quick Test Coach"
+        badgeText="Ready"
+        message={pickMangaBubble({ situation: 'focus', context: { seed: passage.id } })}
+      />
     </div>
   );
 }

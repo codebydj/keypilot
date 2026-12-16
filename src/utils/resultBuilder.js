@@ -196,6 +196,8 @@ export function buildResultPayload({
   retryAction = null, // { label, to, state, replace }
   backAction = { label: 'Back', to: '/' },
   extraStats = null, // e.g. game maxCombo or codeMetrics
+  exerciseResults = null,
+  recommendationText = null,
 }) {
   const wpm = Number(metrics?.wpm) || 0;
   const accuracy = Number(metrics?.accuracy) || 0;
@@ -302,6 +304,8 @@ export function buildResultPayload({
     sessionMistakes: Array.isArray(sessionMistakes) ? sessionMistakes.slice(0, 30) : [],
     reaction,
     extraStats,
+    exerciseResults: Array.isArray(exerciseResults) ? exerciseResults : null,
+    recommendationText: recommendationText || null,
     navigation: {
       primary: primaryAction,
       retry: retryAction,
