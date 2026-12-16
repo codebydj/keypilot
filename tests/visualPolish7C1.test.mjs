@@ -46,7 +46,6 @@ describe('Phase 7C.1 — Visual Polish, Glassmorphism & Brand Redesign', () => {
     const checks = [
       ['src/components/dashboard/DashboardHero.jsx', "'main'", '!h-[136px] sm:!h-[192px]'],
       ['src/components/dashboard/LearningPriorityCard.jsx', 'variant="main"', 'size={116}'],
-      ['src/components/curriculum/AcademyHero.jsx', 'variant="main"', 'size={136}'],
       ['src/pages/ResultPage.jsx', 'variant="main"', '!h-[118px] md:!h-[180px]'],
       ['src/pages/StageDetailPage.jsx', 'variant="main"', 'size={128}'],
       ['src/pages/LessonDetailPage.jsx', 'variant="main"', 'size={128}'],

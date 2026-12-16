@@ -6,10 +6,10 @@
 export const CURATED_CUMULATIVE_WORDS = [
   // Pure Home-Row (a s d f g h j k l ;)
   'ad', 'as', 'add', 'ads', 'all', 'ash', 'ask', 'dad', 'fad', 'gal', 'gas', 'had', 'has', 'jag', 'lad',
-  'lag', 'lash', 'sad', 'sag', 'ala', 'alas', 'alf', 'asks', 'dads', 'dash', 'fads', 'fall', 'falls',
+  'lag', 'lash', 'sad', 'sag', 'asks', 'dads', 'dash', 'fads', 'fall', 'falls',
   'flag', 'flags', 'flash', 'flask', 'flasks', 'gala', 'galas', 'gall', 'gash', 'glad', 'glass', 'half',
-  'hall', 'halls', 'hash', 'hags', 'jags', 'lags', 'lads', 'lash', 'sags', 'salad', 'salads', 'shall',
-  'shag', 'shad', 'slash', 'alfalfa', 'dallas', 'alaska',
+  'hall', 'halls', 'hash', 'jags', 'lags', 'lads', 'sags', 'salad', 'salads', 'shall',
+  'shad', 'slash', 'alfalfa', 'dallas', 'alaska',
 
   // Unlocked cleanly as Top-Row keys E & I are added
   'aid', 'ail', 'ale', 'dead', 'deal', 'deed', 'deli', 'dial', 'did', 'die', 'dies', 'dig', 'dish',
@@ -254,7 +254,7 @@ export const CURATED_NUMBER_SENTENCES = [
 
 export const CURATED_SYMBOL_SENTENCES = [
   'Verify email format (pilot@keypilot.dev) & save config { mode: "focus", speed: 95% }!',
-  'Price updated from $24.50 to $19.95 (-18% discount) — use voucher #KEY-2026!',
+  'Price updated from $24.50 to $19.95 (-18% discount) - use voucher #KEY-2026!',
   'Does [status === "ready"] pass? Check path: src/data/curriculum/index.js; done!',
   'Compute delta = (current_wpm - baseline_wpm) / 100; log "Passed!" @ 98% accuracy.',
   'Tags: #typing, @academy, ^exponent, a*b + (c/d), pipe|filter & user_name_01.',
@@ -271,5 +271,49 @@ export const CURATED_REAL_WORLD_PARAGRAPHS = [
   'Effective note-taking during fast-paced technical lectures becomes effortless once your eyes no longer hunt across the keycaps. Looking slightly ahead at the next phrase allows your brain to buffer upcoming bigrams such as th, ch, qu, and tion smoothly, transforming typing from deliberate effort into quiet automatic reflex.',
   'Long-form endurance matters just as much as short twenty-second bursts. Typing three connected paragraphs without wrist fatigue teaches relaxed breathing, even cadence, and disciplined error recovery. Even when a single mistype occurs, tapping Backspace cleanly once and resuming steady tempo preserves your overall average.',
   'As KeyPilot Academy advances from isolated home-row anchors into multi-paragraph mastery exams, every previous layer stays active beneath your hands. Early vowel discipline, opposite-hand Shift coordination, top-row number fluency, and shifted delimiter accuracy merge into one cohesive skill that serves every project you build.',
-  'Archival editorial work tests consistency across punctuation marks, em-dashes, parentheses, and mixed numerals. Consider a catalog line like "Edition #14 (Revised, 2026) — Verified @ 99.4% fidelity." Fluent typists transition through quotes, brackets, spaces, and digits without breaking stride or tightening their shoulders.',
+  'Archival editorial work tests consistency across punctuation marks, hyphens, parentheses, and mixed numerals. Consider a catalog line like "Edition #14 (Revised, 2026) - Verified @ 99.4% fidelity." Fluent typists transition through quotes, brackets, spaces, and digits without breaking stride or tightening their shoulders.',
+];
+
+// Strictly permitted in Chapter 6 Sentences (A-Z, a-z, space, comma, period, semicolon, colon, question mark, slash)
+export const CURATED_CH6_SENTENCES = [
+  'Alice and Kenji met at Tokyo Station before the morning express left for Kyoto.',
+  'Hana practiced typing React, Vite, and Tailwind docs every Tuesday afternoon.',
+  'From Mount Fuji to Osaka Bay, bright autumn lanterns glowed softly along the coast.',
+  'Notice how opposite hand Shift keeps both wrists centered when typing proper nouns.',
+  'Elena archived notes for Paris, London, Seoul, and Sydney before Friday evening.',
+  'North Star Harbor welcomed the Aurora Express under clear November skies.',
+  'Quiet mornings help every student build calm and steady focus.',
+  'Clear rhythm matters far more than rushing through a difficult line.',
+  'Good posture keeps your wrists relaxed across longer typing sessions.',
+  'Look one word ahead so your fingers glide without sudden pauses.',
+  'Daily practice turns tricky letter pairs into effortless habits.',
+  'Balanced hand movement prevents fatigue during long writing projects.',
+  'Consistent accuracy creates the foundation for natural typing speed.',
+  'Return lightly to the home row after reaching for upper or lower keys.',
+  'Clean spacing and punctuation make every message easier to read.',
+  'Track your weakest keys each week and watch your confidence grow.',
+  'Can Sora review the study plan before Tuesday morning?',
+  'Focus on three priorities: clear posture, calm rhythm, and steady eyes.',
+  'Will Mei join our studio session in Kyoto or Nara?',
+  'Check the travel notes; the train arrives promptly at sunrise.',
+  'Did Kaito read the chapter on calm breathing and wrist balance?',
+  'Study the path carefully: start slow, stay accurate, and speed will follow.',
+  'Why do experienced typists keep their fingers hovering close to F and J?',
+  'Every letter has one home finger; trust your muscle memory.',
+  'Keep the daily habit simple: warm up gently, drill weak pairs, and review.',
+  'Which city did Maya visit first: Osaka, Sapporo, or Yokohama?',
+  'Steady hands glide smoothly; rushed fingers trip over common words.',
+  'Do you glance at the keyboard during long sentences, or keep eyes ahead?',
+  'Morning clouds cleared quickly above Mount Fuji and the harbor road.',
+  'First step: align both wrists; second step: tap cleanly and release.',
+  'Where did Ren leave the blue notebook and the silver fountain pen?',
+  'Good habits compound over weeks; small gains yesterday become fluent flow today.',
+  'Remember the core checklist: relaxed shoulders, curved fingers, and light taps.',
+  'Could Evelyn and Charlie finish their draft before Friday noon?',
+  'Use Left Shift for right hand capitals; use Right Shift for left hand capitals.',
+  'Why guess a spelling pattern when calm sight reading makes it clear?',
+  'Autumn leaves drifted gently across the quiet stone bridge near the shrine.',
+  'Three virtues guide clean typing: patience, precision, and steady tempo.',
+  'Have you noticed how easily common words flow when both hands alternate?',
+  'Read the folder path carefully: docs/academy/notes/lesson/overview.',
 ];

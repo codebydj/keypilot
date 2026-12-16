@@ -1,27 +1,11 @@
-import { Gamepad2, Zap, Flame, Calendar, ShieldAlert, Play, ArrowRight } from 'lucide-react';
+import { Gamepad2, Play, ArrowRight } from 'lucide-react';
 import { Card, Badge } from '../ui';
-import { useApp } from '../../context/AppContext';
-import { canShowSticker, GAME_STICKER_IDS } from '../../utils/artworkPolicy';
-import { Art } from '../art/Art';
 import { GAME_DEFINITIONS } from '../../data/games/gameDefinitions';
-
-const GAME_META = {
-  'space-typing-race': { icon: Zap, difficulty: 'Race' },
-  'falling-word-defense': { icon: ShieldAlert, difficulty: 'Defense' },
-  'typing-boss-battle': { icon: Flame, difficulty: 'Boss' },
-  'keyboard-dungeon': { icon: Calendar, difficulty: 'Dungeon' },
-  'speed-burst': { icon: Zap, difficulty: 'Fast' },
-  'combo-mode': { icon: Flame, difficulty: 'Precision' },
-  'daily-challenge': { icon: Calendar, difficulty: 'Daily' },
-  'survival-mode': { icon: ShieldAlert, difficulty: 'Hard' },
-};
+import { getGameIconMeta } from '../games/gameIcons';
 
 const SPOTLIGHT_IDS = ['space-typing-race', 'falling-word-defense', 'speed-burst', 'daily-challenge'];
 
 export function GamesSpotlight({ gameHistory = [], onPlayGame, onViewAllGames }) {
-  const { settings } = useApp();
-  const showStickers = canShowSticker(settings?.artworkLevel || 'full');
-
   const bestByGame = {};
   for (const run of gameHistory) {
     if (!run?.gameId) continue;
@@ -36,12 +20,10 @@ export function GamesSpotlight({ gameHistory = [], onPlayGame, onViewAllGames })
       aria-label="Typing games spotlight"
       className="p-4 flex flex-col justify-between gap-3"
     >
-      <div className="space-y-2.5">
+      <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span
-              className="p-2 rounded-xl border shrink-0 kp-glass-subtle"
-            >
+            <span className="p-2 rounded-xl border shrink-0 kp-glass-subtle">
               <Gamepad2 className="w-4 h-4" style={{ color: 'var(--kp-accent-pink)' }} aria-hidden="true" />
             </span>
             <div>
@@ -63,30 +45,28 @@ export function GamesSpotlight({ gameHistory = [], onPlayGame, onViewAllGames })
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {GAME_DEFINITIONS.filter((g) => SPOTLIGHT_IDS.includes(g.id)).map((game) => {
-            const meta = GAME_META[game.id] || { icon: Gamepad2, difficulty: 'Arcade' };
+            const meta = getGameIconMeta(game.id);
             const Icon = meta.icon;
-            const stickerId = GAME_STICKER_IDS[game.id];
             const best = bestByGame[game.id];
             return (
               <div
                 key={game.id}
+                data-game-id={game.id}
                 title={game.description}
-                className="kp-glass-subtle rounded-xl border p-3 flex items-center justify-between gap-2.5"
+                className="kp-glass-subtle rounded-xl border p-3 flex items-center justify-between gap-3"
               >
-                {showStickers && stickerId ? (
-                  <Art
-                    id={stickerId}
-                    decorative
-                    style={{ height: 52, width: 52 }}
-                    className="object-contain shrink-0 select-none"
-                  />
-                ) : (
-                  <span className="p-2 rounded-xl border shrink-0" style={{ borderColor: 'var(--kp-border)' }}>
-                    <Icon className="w-5 h-5" style={{ color: 'var(--kp-accent-pink)' }} aria-hidden="true" />
-                  </span>
-                )}
+                <span
+                  data-testid={`game-icon-${game.id}`}
+                  className="w-11 h-11 rounded-xl border inline-flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'var(--kp-bg-elevated)',
+                    borderColor: 'var(--kp-border)',
+                  }}
+                >
+                  <Icon className="w-5 h-5" style={{ color: meta.color }} aria-hidden="true" />
+                </span>
 
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-center justify-between gap-1.5">
@@ -104,8 +84,9 @@ export function GamesSpotlight({ gameHistory = [], onPlayGame, onViewAllGames })
                     aria-label={`Play ${game.title}`}
                     className="min-h-9 w-full inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer mt-0.5"
                     style={{
-                      backgroundColor: 'var(--kp-accent)',
-                      color: 'var(--kp-accent-contrast)',
+                      backgroundColor: 'var(--kp-bg-elevated)',
+                      border: '1px solid var(--kp-border-strong)',
+                      color: 'var(--kp-accent)',
                     }}
                   >
                     <Play className="w-3 h-3" aria-hidden="true" />

@@ -58,8 +58,10 @@ test('6E.8 Navigation, TopBar, Settings Hub, and Chapter Map / Stage Preview are
   assert.ok(settingsSrc.includes('/quick-test'));
 
   const currSrc = fs.readFileSync(new URL('../src/components/curriculum/CurriculumSection.jsx', import.meta.url), 'utf8');
-  assert.ok(currSrc.includes('Chapter Map'));
-  assert.ok(currSrc.includes('StagePreviewModal'));
+  assert.ok(currSrc.includes('chapters-accordion'));
+
+  const lessonsSrc = fs.readFileSync(new URL('../src/pages/LessonsPage.jsx', import.meta.url), 'utf8');
+  assert.ok(lessonsSrc.includes('StagePreviewModal'));
 
   const modalSrc = fs.readFileSync(new URL('../src/components/common/QuickTestIntroModal.jsx', import.meta.url), 'utf8');
   assert.ok(modalSrc.includes('Discover Your Typing Speed!'));

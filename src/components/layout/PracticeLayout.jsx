@@ -20,6 +20,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { useGamificationContext } from '../../context/GamificationContext';
 import { useMotion } from '../../hooks/useMotion';
+import { useVisualViewport } from '../../hooks/useVisualViewport';
 import { effectsBus } from '../effects/effectsBus';
 import { flushAllDeferredPersistenceSync } from '../../utils/deferredPersistence';
 import { loadResultPage } from '../../utils/prefetchResult';
@@ -33,6 +34,7 @@ export function PracticeLayout({
   badgeLabel = null,
   timerText = null,
   progressPct = null,
+  accuracyPct = null,
   status = 'idle',
   isInProgress = null,
   onExit,
@@ -51,6 +53,7 @@ export function PracticeLayout({
 }) {
   const { settings, updateSettings } = useApp();
   const { soundSettings, updateSoundSettings } = useGamificationContext();
+  const { height: vvHeight, offsetTop: vvOffsetTop, isMobileViewport } = useVisualViewport();
 
   const [pauseOpen, setPauseOpen] = useState(false);
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
@@ -85,15 +88,28 @@ export function PracticeLayout({
 
   // Prefetch ResultPage lazy chunk & module promise during idle on entering focus mode
   useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.practiceActive = 'true';
+    }
     const prefetch = () => {
       loadResultPage().catch(() => {});
     };
+    let idleId;
+    let timer;
     if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(prefetch, { timeout: 500 });
-      return () => window.cancelIdleCallback(id);
+      idleId = window.requestIdleCallback(prefetch, { timeout: 500 });
+    } else {
+      timer = setTimeout(prefetch, 150);
     }
-    const timer = setTimeout(prefetch, 150);
-    return () => clearTimeout(timer);
+    return () => {
+      if (typeof document !== 'undefined') {
+        delete document.documentElement.dataset.practiceActive;
+      }
+      if (idleId && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId);
+      }
+      if (timer) clearTimeout(timer);
+    };
   }, []);
 
   const sessionRunningOrPaused =
@@ -174,7 +190,13 @@ export function PracticeLayout({
 
       if (disableTabRestart || pauseOpen || confirmExitOpen || pickerOpen) return;
 
-      if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (
+        e.key === 'Tab' &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        document.activeElement?.getAttribute?.('aria-label') === 'Typing practice input'
+      ) {
         e.preventDefault();
         tabArmedUntilRef.current = performance.now() + 1800;
         if (tabHintRef.current) {
@@ -217,14 +239,99 @@ export function PracticeLayout({
       ? 'Keyboard: Off'
       : 'Keyboard: Auto';
 
+  const mobileViewportStyle =
+    isMobileViewport && vvHeight
+      ? {
+          top: `${vvOffsetTop}px`,
+          height: `${vvHeight}px`,
+          backgroundColor: 'var(--kp-bg-base)',
+        }
+      : { backgroundColor: 'var(--kp-bg-base)' };
+
+  const safeProgressPct =
+    typeof progressPct === 'number'
+      ? Math.max(0, Math.min(100, Math.round(progressPct)))
+      : null;
+
   return (
     <div
-      className="min-h-dvh md:h-dvh md:overflow-hidden flex flex-col md:grid md:grid-rows-[48px_1fr]"
-      style={{ backgroundColor: 'var(--kp-bg-base)' }}
+      data-testid="practice-viewport"
+      className="fixed inset-x-0 top-0 h-dvh overflow-hidden flex flex-col md:static md:h-dvh md:grid md:grid-rows-[48px_1fr]"
+      style={mobileViewportStyle}
     >
-      {/* Slim ~48px Practice Top Strip */}
+      {/* Mobile Minimal Fixed-Height Strip (< md): Back, Progress, Accuracy only */}
+      <div
+        data-testid="mobile-practice-bar"
+        className="md:hidden h-12 shrink-0 border-b px-3 flex items-center justify-between gap-3 z-30"
+        style={{
+          backgroundColor: 'var(--kp-bg-elevated)',
+          borderColor: 'var(--kp-border)',
+        }}
+      >
+        <button
+          type="button"
+          onClick={requestExit}
+          aria-label="Back"
+          className="min-h-11 min-w-11 inline-flex items-center justify-center gap-1 px-2.5 rounded-xl border text-xs font-extrabold cursor-pointer shrink-0"
+          style={{
+            backgroundColor: 'var(--kp-bg-subtle)',
+            borderColor: 'var(--kp-border)',
+            color: 'var(--kp-text)',
+          }}
+        >
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          <span>Back</span>
+        </button>
+
+        {typeof safeProgressPct === 'number' ? (
+          <div className="flex-1 min-w-0 flex items-center gap-2">
+            <progress
+              className="kp-progress flex-1"
+              value={safeProgressPct}
+              max={100}
+              aria-valuenow={safeProgressPct}
+              aria-label="Typing progress"
+            />
+            <span
+              data-testid="mobile-progress"
+              className="text-xs font-extrabold font-mono-typing tabular-nums shrink-0"
+              style={{ color: 'var(--kp-text)' }}
+            >
+              {safeProgressPct}%
+            </span>
+          </div>
+        ) : (
+          <span
+            className="flex-1 min-w-0 text-xs font-extrabold truncate text-center"
+            style={{ color: 'var(--kp-text)' }}
+          >
+            {title}
+          </span>
+        )}
+
+        {typeof accuracyPct === 'number' ? (
+          <div
+            className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-xs font-extrabold font-mono-typing tabular-nums"
+            style={{
+              backgroundColor: 'var(--kp-bg-subtle)',
+              borderColor: 'var(--kp-border)',
+              color: 'var(--kp-text)',
+            }}
+            aria-label={`Accuracy ${accuracyPct}%`}
+          >
+            <span className="text-[10px] font-bold uppercase" style={{ color: 'var(--kp-text-soft)' }}>
+              Acc
+            </span>
+            <span data-testid="mobile-accuracy">{accuracyPct}%</span>
+          </div>
+        ) : (
+          <span className="w-11 shrink-0" aria-hidden="true" />
+        )}
+      </div>
+
+      {/* Slim ~48px Desktop/Tablet Practice Top Strip */}
       <header
-        className="h-12 shrink-0 border-b px-2.5 sm:px-4 flex items-center justify-between gap-2 z-30"
+        className="hidden md:flex h-12 shrink-0 border-b px-2.5 sm:px-4 items-center justify-between gap-2 z-30"
         style={{
           backgroundColor: 'var(--kp-bg-elevated)',
           borderColor: 'var(--kp-border)',
@@ -262,7 +369,7 @@ export function PracticeLayout({
         </div>
 
         {/* Center: Prev / Title + Section Picker / Next */}
-        <div className="flex items-center gap-1.5 min-w-0 justify-center">
+        <div className="flex-1 flex items-center gap-1 sm:gap-1.5 min-w-0 justify-center">
           {prevTarget && (
             <button
               type="button"
@@ -273,7 +380,7 @@ export function PracticeLayout({
               }}
               aria-label={`Previous: ${prevTarget.label}`}
               title={prevTarget.label}
-              className={`min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl border text-xs font-bold ${
+              className={`min-h-9 min-w-9 shrink-0 inline-flex items-center justify-center rounded-xl border text-xs font-bold ${
                 prevTarget.unlocked ? 'cursor-pointer' : 'opacity-40 cursor-not-allowed'
               }`}
               style={{
@@ -287,13 +394,13 @@ export function PracticeLayout({
           )}
 
           {pickerItems && pickerItems.length > 0 ? (
-            <div ref={pickerRef} className="relative min-w-0">
+            <div ref={pickerRef} className="relative min-w-0 max-w-full">
               <button
                 type="button"
                 onClick={() => setPickerOpen((v) => !v)}
                 aria-expanded={pickerOpen}
                 aria-haspopup="listbox"
-                className="min-h-9 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs sm:text-sm font-extrabold truncate max-w-[180px] sm:max-w-xs cursor-pointer"
+                className="min-h-9 w-full inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-xl border text-xs sm:text-sm font-extrabold truncate max-w-full sm:max-w-xs cursor-pointer"
                 style={{
                   backgroundColor: 'var(--kp-bg-subtle)',
                   borderColor: 'var(--kp-border-strong)',
@@ -381,7 +488,7 @@ export function PracticeLayout({
               )}
             </div>
           ) : (
-            <h1 className="text-xs sm:text-sm font-extrabold truncate max-w-[180px] sm:max-w-md">
+            <h1 className="text-xs sm:text-sm font-extrabold truncate min-w-0 max-w-full sm:max-w-md">
               {title}
             </h1>
           )}
@@ -396,7 +503,7 @@ export function PracticeLayout({
               }}
               aria-label={`Next: ${nextTarget.label}`}
               title={nextTarget.unlocked ? nextTarget.label : nextTarget.reason || 'Complete current item to unlock'}
-              className={`min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl border text-xs font-bold ${
+              className={`min-h-9 min-w-9 shrink-0 inline-flex items-center justify-center rounded-xl border text-xs font-bold ${
                 nextTarget.unlocked ? 'cursor-pointer' : 'opacity-40 cursor-not-allowed'
               }`}
               style={{
@@ -496,15 +603,15 @@ export function PracticeLayout({
       </header>
 
       {/* Main Viewport Grid */}
-      <div className="flex-1 min-h-0 w-full max-w-5xl mx-auto px-3 sm:px-5 py-2 sm:py-2.5 flex flex-col gap-2 md:overflow-hidden">
-        {extraToolbar && <div className="shrink-0">{extraToolbar}</div>}
-        {statsRow && <div className="shrink-0">{statsRow}</div>}
+      <div className="flex-1 min-h-0 w-full max-w-5xl mx-auto px-3 sm:px-5 py-2 sm:py-2.5 flex flex-col gap-2 overflow-hidden">
+        {extraToolbar && <div className="hidden md:block shrink-0">{extraToolbar}</div>}
+        {statsRow && <div className="hidden md:block shrink-0">{statsRow}</div>}
 
         {/* Flexible Typing Area */}
-        <div className="flex-1 min-h-0 flex flex-col">{children}</div>
+        <div className="flex-1 min-h-0 flex flex-col justify-center">{children}</div>
 
-        {/* Bottom Dock: Merged Keyboard + Compact Finger Bar */}
-        {bottomDock && <div className="shrink-0">{bottomDock}</div>}
+        {/* Bottom Dock: Merged Keyboard + Compact Finger Bar (desktop/tablet only) */}
+        {bottomDock && <div className="hidden md:block shrink-0">{bottomDock}</div>}
       </div>
 
       {/* Pause Menu Modal (Esc) */}
@@ -559,6 +666,26 @@ export function PracticeLayout({
               Restart
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => {
+              const order = ['S', 'M', 'L'];
+              const pxMap = { S: 20, M: 26, L: 34 };
+              const cur = settings.typingSize || 'M';
+              const next = order[(order.indexOf(cur) + 1) % order.length];
+              updateSettings({ typingSize: next, typingTextSize: pxMap[next] });
+            }}
+            className="w-full min-h-11 inline-flex items-center justify-between px-4 py-2.5 rounded-xl border text-xs font-bold cursor-pointer"
+            style={{
+              backgroundColor: 'var(--kp-bg-subtle)',
+              borderColor: 'var(--kp-border)',
+              color: 'var(--kp-text)',
+            }}
+          >
+            <span>Font Size</span>
+            <span style={{ color: 'var(--kp-accent)' }}>{settings.typingSize || 'M'}</span>
+          </button>
 
           <button
             type="button"
@@ -656,17 +783,36 @@ export function PracticeLayout({
       {/* Mid-Session Exit Confirmation Modal */}
       <Modal
         isOpen={confirmExitOpen}
-        onClose={() => setConfirmExitOpen(false)}
+        onClose={() => {
+          setConfirmExitOpen(false);
+          if (!pauseOpen && status === 'paused') onResume?.();
+        }}
         title="Leave Current Session?"
         maxWidth="max-w-sm"
       >
         <p className="text-sm" style={{ color: 'var(--kp-text-muted)' }}>
           Your current attempt is still in progress. Exiting now will end this run without saving a score.
         </p>
-        <div className="flex items-center justify-end gap-2 pt-2">
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+          {onRestart && (
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmExitOpen(false);
+                handleRestartFromMenu();
+              }}
+              className="min-h-11 px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer"
+              style={{ borderColor: 'var(--kp-border)', color: 'var(--kp-text)' }}
+            >
+              Restart
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => setConfirmExitOpen(false)}
+            onClick={() => {
+              setConfirmExitOpen(false);
+              if (!pauseOpen && status === 'paused') onResume?.();
+            }}
             className="min-h-11 px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer"
             style={{ borderColor: 'var(--kp-border)', color: 'var(--kp-text)' }}
           >

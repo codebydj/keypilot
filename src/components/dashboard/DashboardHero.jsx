@@ -28,7 +28,7 @@ export function DashboardHero({
       aria-label="Welcome and learning status"
       className="relative overflow-hidden p-4 sm:p-5"
     >
-      <SceneBackdrop priority opacity={0.68} />
+      <SceneBackdrop priority opacity={0.26} />
 
       <div className="relative z-10 grid grid-cols-[1fr_auto] gap-x-4 sm:gap-x-6 gap-y-2.5 items-center">
         {/* Welcome + Hana Message (Text side protected by gradient scrim) */}
@@ -90,6 +90,7 @@ export function DashboardHero({
           <div className="sm:col-span-5 flex">
             <button
               type="button"
+              data-testid="dashboard-primary-continue"
               onClick={onContinue}
               className="min-h-12 w-full inline-flex items-center justify-between gap-2 px-4 py-2 rounded-xl text-left font-extrabold cursor-pointer shadow-sm transition-transform hover:scale-[1.01]"
               style={{

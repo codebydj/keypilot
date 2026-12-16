@@ -17,8 +17,17 @@ export function WeakKeysPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { keyboardStats, timingStats } = useApp();
+  const { keyboardStats, timingStats, stageProgress, stageUnlocks } = useApp();
   const analysis = useAdaptiveLearning();
+  const learnedFallbackKeys = Array.from(
+    new Set(
+      Object.values(stageProgress || {}).some((p) => p?.completed)
+        ? (analysis.lowestAccuracyKeys.length > 0
+            ? analysis.lowestAccuracyKeys.map((k) => k.key)
+            : ['f', 'j', 'd', 'k'])
+        : ['f', 'j']
+    )
+  ).slice(0, 4);
 
   const [activeTab, setActiveTab] = useState('accuracy'); // 'accuracy' | 'speed'
   const [selectedKeyInfo, setSelectedKeyInfo] = useState(null);
@@ -32,7 +41,7 @@ export function WeakKeysPage() {
         : analysis.slowBigrams.length > 0
           ? analysis.slowBigrams.slice(0, 5).map((b) => b.bigram)
           : analysis.slowestBigrams.slice(0, 5).map((b) => b.bigram);
-    const clean = list.length > 0 ? list : ['th', 'qu', 'st', 're'];
+    const clean = list.length > 0 ? list : [learnedFallbackKeys.slice(0, 2).join('') || 'fj'];
     setActiveDrill({
       targetKeys: Array.from(new Set(clean.flatMap((b) => b.split('')))),
       targetBigrams: clean,
@@ -48,7 +57,7 @@ export function WeakKeysPage() {
         : analysis.difficultTrigrams.length > 0
           ? analysis.difficultTrigrams.slice(0, 4).map((t) => t.trigram)
           : analysis.slowestTrigrams.slice(0, 4).map((t) => t.trigram);
-    const clean = list.length > 0 ? list : ['the', 'ing', 'and', 'ion'];
+    const clean = list.length > 0 ? list : [learnedFallbackKeys.slice(0, 3).join('') || 'fjf'];
     setActiveDrill({
       targetKeys: Array.from(new Set(clean.flatMap((t) => t.split('')))),
       targetTrigrams: clean,
@@ -70,7 +79,7 @@ export function WeakKeysPage() {
       new Set([...keys, ...bgs.flatMap((b) => b.split('')), ...tgs.flatMap((t) => t.split(''))])
     );
     setActiveDrill({
-      targetKeys: mergedKeys.length > 0 ? mergedKeys : ['a', 's', 'd', 'f'],
+      targetKeys: mergedKeys.length > 0 ? mergedKeys : learnedFallbackKeys,
       targetBigrams: bgs.length > 0 ? bgs : null,
       targetTrigrams: tgs.length > 0 ? tgs : null,
       revisionTargets: due.map((d) => d.id),
@@ -124,7 +133,7 @@ export function WeakKeysPage() {
         ? analysis.weakKeys.slice(0, 4).map((k) => k.key)
         : analysis.lowestAccuracyKeys.slice(0, 4).map((k) => k.key);
     setActiveDrill({
-      targetKeys: keys.length > 0 ? keys : ['q', 'w', 'e', 'r'],
+      targetKeys: keys.length > 0 ? keys : learnedFallbackKeys,
       title: 'Mixed Weak-Key Drill',
       initialAccuracy: keys.length > 0 ? analysis.weakKeys[0]?.accuracy || 75 : 75,
     });
@@ -143,7 +152,7 @@ export function WeakKeysPage() {
       startTrigramDrill(rec.targetTrigrams);
       return;
     }
-    const keys = rec.targetKeys && rec.targetKeys.length > 0 ? rec.targetKeys : ['a', 's', 'd', 'f'];
+    const keys = rec.targetKeys && rec.targetKeys.length > 0 ? rec.targetKeys : learnedFallbackKeys;
     setActiveDrill({
       targetKeys: keys,
       title: `Recommended Drill: ${keys.map((k) => k.toUpperCase()).join(' ')}`,

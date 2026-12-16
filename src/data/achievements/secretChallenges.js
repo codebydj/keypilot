@@ -78,14 +78,14 @@ export const SECRET_CHALLENGES = [
   {
     id: 'secret-galaxy-master',
     name: 'Galaxy Master',
-    description: 'Complete all 600 stages in the KeyPilot Academy.',
+    description: 'Complete all 684 stages in the KeyPilot Academy.',
     clue: null,
     category: 'Secret',
     rarity: 'Legendary',
     icon: 'Crown',
     xp: 500,
     hidden: true,
-    check: (ctx) => ctx.completedStages >= 600,
+    check: (ctx) => ctx.completedStages >= 684,
   },
   {
     id: 'secret-combo-code',

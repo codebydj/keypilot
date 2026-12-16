@@ -35,13 +35,13 @@ export function ThemeBackdrop() {
             decorative
             priority
             className="w-full h-full object-cover kp-scene-page"
-            style={{ opacity: 0.55 }}
+            style={{ opacity: 0.22 }}
           />
           <div
             className="absolute inset-0"
             style={{
               background:
-                'linear-gradient(160deg, color-mix(in srgb, var(--kp-bg) 62%, transparent) 0%, color-mix(in srgb, var(--kp-bg) 68%, transparent) 52%, color-mix(in srgb, var(--kp-bg) 76%, transparent) 100%)',
+                'linear-gradient(160deg, color-mix(in srgb, var(--kp-bg) 78%, transparent) 0%, color-mix(in srgb, var(--kp-bg) 82%, transparent) 52%, color-mix(in srgb, var(--kp-bg) 88%, transparent) 100%)',
             }}
           />
         </>

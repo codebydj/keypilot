@@ -12,7 +12,8 @@ export function RewardToast() {
 
   return (
     <div
-      className="fixed top-16 right-3 sm:right-4 z-50 flex flex-col gap-2 max-w-[min(21rem,calc(100vw-1.5rem))] w-full pointer-events-none"
+      data-testid="reward-toast-region"
+      className="kp-reward-toast-region fixed top-16 right-3 sm:right-4 z-50 flex flex-col gap-2 max-w-[min(21rem,calc(100vw-1.5rem))] w-full pointer-events-none"
       aria-live="polite"
     >
       <AnimatePresence>

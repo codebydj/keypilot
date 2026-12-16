@@ -1,4 +1,4 @@
-import { Play, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { Card } from '../ui';
 import { CharacterDisplay } from '../companion/CharacterDisplay';
 import { MangaBubble } from '../companion/MangaBubble';
@@ -13,7 +13,6 @@ export function LearningPriorityCard({
   motivationTip = '',
   recommendationReason = '',
   secondaryAction = null,
-  onStartStage,
   onSecondaryAction = null,
   onBrowseLessons,
 }) {
@@ -50,7 +49,7 @@ export function LearningPriorityCard({
             <h2 className="text-lg sm:text-xl font-extrabold leading-tight">
               {stage
                 ? `Stage ${stage.stageNumber} – ${stage.title}`
-                : 'Stage 1 – Home Row Posture & Anchors'}
+                : 'Stage 1 – Posture and F and J Bumps'}
             </h2>
             <p className="text-xs sm:text-sm" style={{ color: 'var(--kp-text-muted)' }}>
               {recommendationReason ||
@@ -91,19 +90,6 @@ export function LearningPriorityCard({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1.5">
-              <button
-                type="button"
-                onClick={onStartStage}
-                className="min-h-11 inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-extrabold cursor-pointer shadow-sm transition-transform hover:scale-[1.01]"
-                style={{
-                  backgroundColor: 'var(--kp-accent)',
-                  color: 'var(--kp-accent-contrast)',
-                }}
-              >
-                <Play className="w-4 h-4" aria-hidden="true" />
-                <span>{hasProgress ? 'Continue' : 'Start Learning'}</span>
-              </button>
-
               <button
                 type="button"
                 onClick={onBrowseLessons}

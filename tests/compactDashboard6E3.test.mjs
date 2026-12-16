@@ -89,7 +89,8 @@ test('buildTodaysPlan is deterministic for the date and derives step completion 
   const baseInput = {
     dateKey,
     keyboardStats: {
-      q: { total: 20, correct: 10, incorrect: 10, accuracy: 50, lastPracticedAt: '2026-12-15T08:00:00Z' },
+      f: { total: 20, correct: 10, incorrect: 10, accuracy: 50, lastPracticedAt: '2026-12-15T08:00:00Z' },
+      o: { total: 25, correct: 5, incorrect: 20, accuracy: 20, lastPracticedAt: '2026-12-15T08:00:00Z' },
     },
     stageProgress: { 'stage-001': { completed: true } },
     stageUnlocks: { 'stage-002': true },
@@ -103,7 +104,8 @@ test('buildTodaysPlan is deterministic for the date and derives step completion 
     planB.steps.map((s) => ({ title: s.title, to: s.to }))
   );
   assert.equal(planA.completedCount, 0);
-  assert.match(planA.steps[1].title, /Weak-Key Drill: Q/);
+  assert.match(planA.steps[1].title, /Weak-Key Drill: F/);
+  assert.doesNotMatch(planA.steps[1].title, /\bO\b/);
   assert.equal(planA.steps[2].to, '/academy/stage-002');
 
   // Yesterday's sessions must not complete today's steps

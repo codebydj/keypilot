@@ -33,11 +33,11 @@ test('6E.7 difficulty resolver maps all 6 difficulty tiers deterministically', (
     'Master',
   ]);
   assert.equal(resolveStageDifficultyTier(ALL_STAGES[0]), 'Beginner');
-  assert.equal(resolveStageDifficultyTier(ALL_STAGES[65]), 'Easy');
-  assert.equal(resolveStageDifficultyTier(ALL_STAGES[210]), 'Intermediate');
-  assert.equal(resolveStageDifficultyTier(ALL_STAGES[400]), 'Advanced');
+  assert.equal(resolveStageDifficultyTier(ALL_STAGES[40]), 'Easy');
+  assert.equal(resolveStageDifficultyTier(ALL_STAGES[130]), 'Intermediate');
+  assert.equal(resolveStageDifficultyTier(ALL_STAGES[350]), 'Advanced');
   assert.equal(resolveStageDifficultyTier(ALL_STAGES[510]), 'Expert');
-  assert.equal(resolveStageDifficultyTier(ALL_STAGES[580]), 'Master');
+  assert.equal(resolveStageDifficultyTier(ALL_STAGES[610]), 'Master');
 
   assert.equal(resolveLessonDifficultyTier('BEGINNER'), 'Beginner');
   assert.equal(resolveLessonDifficultyTier('INTERMEDIATE'), 'Intermediate');

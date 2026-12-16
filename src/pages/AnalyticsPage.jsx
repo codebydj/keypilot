@@ -343,7 +343,9 @@ export function AnalyticsPage() {
               status={replayEngine.status}
               onKeyDown={replayEngine.handleKeyDown}
               onCharacterInput={replayEngine.processCharacter}
+              onSequenceInput={replayEngine.processSequence}
               onBackspaceInput={replayEngine.processBackspace}
+              onEnterInput={replayEngine.processEnter}
               onResume={replayEngine.resume}
             />
           </div>

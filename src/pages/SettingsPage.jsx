@@ -770,21 +770,47 @@ export function SettingsPage() {
                 </div>
               </div>
 
-              <label className="block space-y-1.5">
+              <div className="space-y-1.5">
                 <span className="text-xs font-semibold block" style={{ color: 'var(--kp-text-muted)' }}>
-                  Typing text size: <strong>{settings.typingTextSize ?? 26} px</strong>
+                  Typing text size
                 </span>
-                <input
-                  type="range"
-                  min={18}
-                  max={36}
-                  step={2}
-                  value={settings.typingTextSize ?? 26}
-                  onChange={(e) => updateSettings({ typingTextSize: Number(e.target.value) })}
-                  className="w-full min-h-9"
+                <div
+                  className="inline-flex flex-wrap items-center gap-1 rounded-xl p-1 border"
+                  style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
+                  role="group"
                   aria-label="Typing text size"
-                />
-              </label>
+                >
+                  {[
+                    { id: 'S', label: 'S', px: 20 },
+                    { id: 'M', label: 'M', px: 26 },
+                    { id: 'L', label: 'L', px: 34 },
+                  ].map((opt) => {
+                    const currentPreset =
+                      settings.typingSize ||
+                      ((settings.typingTextSize ?? 26) <= 22
+                        ? 'S'
+                        : (settings.typingTextSize ?? 26) >= 30
+                          ? 'L'
+                          : 'M');
+                    const active = currentPreset === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => updateSettings({ typingSize: opt.id, typingTextSize: opt.px })}
+                        aria-pressed={active}
+                        className="min-h-9 min-w-10 px-3 py-1 rounded-lg text-xs font-extrabold cursor-pointer"
+                        style={{
+                          backgroundColor: active ? 'var(--kp-bg-elevated)' : 'transparent',
+                          color: active ? 'var(--kp-accent)' : 'var(--kp-text-muted)',
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
               <div className="space-y-1.5">
                 <span className="text-xs font-semibold block" style={{ color: 'var(--kp-text-muted)' }}>

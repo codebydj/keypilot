@@ -239,6 +239,21 @@ export function AppProvider({ children }) {
     return nextRev;
   }, []);
 
+  const completeGuideStage = useCallback((stage) => {
+    if (!stage) return null;
+    const stableId = `guide_${stage.id}_${Date.now()}`;
+    const res = saveStageAttemptAndProgress(
+      stage,
+      { passed: true, stars: 5, score: 100, metAccuracy: true, metSpeed: true, message: 'Guide completed!' },
+      { wpm: 0, cpm: 0, accuracy: 100, errorPercentage: 0, correctChars: 0, correctKeystrokes: 0, incorrectKeystrokes: 0, totalKeystrokes: 0, elapsedSeconds: 0 },
+      stableId
+    );
+    setStageProgress(res.stageProgress);
+    setStageAttempts(res.stageAttempts);
+    setStageUnlocks(res.stageUnlocks);
+    return res;
+  }, []);
+
   const recordStageResult = useCallback((stage, evaluation, metrics, sessionId = null, extra = {}) => {
     flushPendingKeyStatsSync();
     const stableId = sessionId || `stage_${stage.id}_${Date.now()}`;
@@ -401,6 +416,7 @@ export function AppProvider({ children }) {
       recordAdaptiveDrill,
       recordRevisionReview,
       recordStageResult,
+      completeGuideStage,
       recordKeyAttempt,
       flushPendingKeyStatsSync,
       getKeyboardStatsSnapshot,
@@ -434,6 +450,7 @@ export function AppProvider({ children }) {
       recordAdaptiveDrill,
       recordRevisionReview,
       recordStageResult,
+      completeGuideStage,
       recordKeyAttempt,
       flushPendingKeyStatsSync,
       getKeyboardStatsSnapshot,

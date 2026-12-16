@@ -114,58 +114,72 @@ export function AcademyStageCard({
       </div>
 
       <div
-        className="w-full pt-2.5 border-t flex items-center justify-between gap-2"
+        className="w-full pt-2.5 border-t space-y-1.5"
         style={{ borderColor: 'var(--kp-border)' }}
       >
-        {isCompleted || isMastered ? (
-          <div className="flex items-center gap-0.5" aria-label={`${stars} of 5 stars`}>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <Star
-                key={n}
-                className={`w-3.5 h-3.5 ${
-                  n <= stars ? 'text-amber-400 fill-amber-400' : 'opacity-25'
-                }`}
-                aria-hidden="true"
-              />
-            ))}
-          </div>
-        ) : isLocked ? (
-          <span
-            className="inline-flex items-center gap-1 text-[11px] font-semibold"
-            style={{ color: 'var(--kp-text-soft)' }}
-          >
-            <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
-            Complete Stage {Math.max(1, stage.stageNumber - 1)}
-          </span>
-        ) : (
-          <span className="text-[11px] font-semibold" style={{ color: 'var(--kp-text-soft)' }}>
-            {stage.exercises?.length ? `${stage.exercises.length} steps • ${stage.totalChars || 0}c • ` : ''}
-            {stage.recommendedWpm} WPM • {stage.requiredAccuracy}%
-            {progress?.legacyCompleted && !progress?.masteredInV2 ? ' • New Course' : ''}
-          </span>
-        )}
+        <div className="flex items-center justify-between gap-2">
+          {isCompleted || isMastered ? (
+            <div className="flex items-center gap-0.5 shrink-0" aria-label={`${stars} of 5 stars`}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Star
+                  key={n}
+                  className={`w-3.5 h-3.5 ${
+                    n <= stars ? 'text-amber-400 fill-amber-400' : 'opacity-25'
+                  }`}
+                  aria-hidden="true"
+                />
+              ))}
+            </div>
+          ) : isLocked ? (
+            <span
+              className="inline-flex items-center gap-1 text-[11px] font-semibold"
+              style={{ color: 'var(--kp-text-soft)' }}
+            >
+              <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
+              Complete Stage {Math.max(1, stage.stageNumber - 1)}
+            </span>
+          ) : (
+            <span className="text-[11px] font-semibold" style={{ color: 'var(--kp-text-soft)' }}>
+              {stage.exercises?.length ? `${stage.exercises.length} steps • ${stage.totalChars || 0}c • ` : ''}
+              {stage.recommendedWpm} WPM • {stage.requiredAccuracy}%
+            </span>
+          )}
 
-        <span
-          className="inline-flex items-center gap-1 text-xs font-extrabold shrink-0"
-          style={{ color: isLocked ? 'var(--kp-text-soft)' : 'var(--kp-accent)' }}
-        >
-          {isMastered ? (
-            <>
-              <Crown className="w-3.5 h-3.5" aria-hidden="true" />
-              {progress?.bestWpm || 0} WPM
-            </>
-          ) : isCompleted ? (
-            <>
-              <RotateCcw className="w-3 h-3" aria-hidden="true" />
-              {progress?.bestWpm || 0} WPM
-            </>
-          ) : !isLocked ? (
-            <>
-              <Play className="w-3 h-3" aria-hidden="true" />
-              Start
-            </>
-          ) : null}
-        </span>
+          <span
+            className="inline-flex items-center gap-1 text-xs font-extrabold shrink-0"
+            style={{ color: isLocked ? 'var(--kp-text-soft)' : 'var(--kp-accent)' }}
+          >
+            {isMastered ? (
+              <>
+                <Crown className="w-3.5 h-3.5" aria-hidden="true" />
+                {progress?.bestWpm || 0} WPM
+              </>
+            ) : isCompleted ? (
+              <>
+                <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                {progress?.bestWpm || 0} WPM
+              </>
+            ) : !isLocked ? (
+              <>
+                <Play className="w-3 h-3" aria-hidden="true" />
+                Start
+              </>
+            ) : null}
+          </span>
+        </div>
+
+        {(isCompleted || isMastered) && progress?.legacyCompleted && !progress?.masteredInV2 && (
+          <div
+            className="inline-block text-[10px] font-bold px-2 py-0.5 rounded border"
+            style={{
+              backgroundColor: 'var(--kp-bg-subtle)',
+              borderColor: 'var(--kp-border)',
+              color: 'var(--kp-text-muted)',
+            }}
+          >
+            Updated, replay optional
+          </div>
+        )}
       </div>
     </div>
   );

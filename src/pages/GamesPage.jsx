@@ -42,6 +42,7 @@ import { BannerStrip } from '../components/art/BannerStrip';
 import { pickMangaBubble } from '../data/companion/dialogue';
 import { Art } from '../components/art/Art';
 import { Card, Badge } from '../components/ui';
+import { getGameIconMeta } from '../components/games/gameIcons';
 import {
   canShowSticker,
   GAME_STICKER_IDS,
@@ -534,6 +535,7 @@ export function GamesPage() {
         badgeLabel={`${activeGame.subtitle} • ${activeDifficulty}`}
         timerText={displayTime}
         progressPct={progressPct}
+        accuracyPct={engine.liveMetrics.accuracy}
         status={engine.status}
         onExit={() => {
           engine.reset();
@@ -553,7 +555,9 @@ export function GamesPage() {
           status={engine.status}
           onKeyDown={engine.handleKeyDown}
           onCharacterInput={engine.processCharacter}
+          onSequenceInput={engine.processSequence}
           onBackspaceInput={engine.processBackspace}
+          onEnterInput={engine.processEnter}
           onResume={engine.resume}
         />
       </PracticeLayout>
@@ -566,6 +570,8 @@ export function GamesPage() {
 
   const renderGameCard = (game) => {
     const cardArtId = resolveAvailableArt(`game.${game.id}`, GAME_STICKER_IDS[game.id]);
+    const iconMeta = getGameIconMeta(game.id);
+    const GameIcon = iconMeta.icon;
     const rec = perGameRecords[game.id];
     const diffLocked = selectedDifficulty === 'master' && !isDifficultyUnlocked(game.id, 'master', perGameRecords);
 
@@ -577,6 +583,12 @@ export function GamesPage() {
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1.5 min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                className="w-6 h-6 rounded-lg border inline-flex items-center justify-center shrink-0"
+                style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
+              >
+                <GameIcon className="w-3.5 h-3.5" style={{ color: iconMeta.color }} aria-hidden="true" />
+              </span>
               <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--kp-accent)' }}>
                 {game.subtitle}
               </span>

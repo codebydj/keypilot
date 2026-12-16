@@ -300,6 +300,42 @@ export function useTypingEngine({
     setTypedText((prev) => prev.slice(0, -1));
   }, [status, typedText.length]);
 
+  const processTab = useCallback(() => {
+    if (!codeMode || status === 'completed' || status === 'paused') return;
+    const pos = typedText.length;
+    const expected = passageText[pos];
+    if (expected === '\t') {
+      processSequence('\t');
+    } else if (expected === ' ') {
+      let spaceCount = 0;
+      while (spaceCount < tabSize && passageText[pos + spaceCount] === ' ') {
+        spaceCount += 1;
+      }
+      processSequence(' '.repeat(Math.max(1, spaceCount)));
+    } else {
+      processSequence(' ');
+    }
+  }, [codeMode, status, typedText.length, passageText, tabSize, processSequence]);
+
+  const processEnter = useCallback(() => {
+    if (status === 'completed' || status === 'paused') return;
+    const pos = typedText.length;
+    const expected = passageText[pos];
+    if (expected === '\n') {
+      let seq = '\n';
+      if (codeMode && autoIndent) {
+        let i = pos + 1;
+        while (i < passageText.length && passageText[i] === ' ') {
+          seq += ' ';
+          i += 1;
+        }
+      }
+      processSequence(seq);
+    } else if (expected === ' ') {
+      processSequence(' ');
+    }
+  }, [status, typedText.length, passageText, codeMode, autoIndent, processSequence]);
+
   const handleKeyDown = useCallback(
     (event) => {
       if (status === 'completed') return;
@@ -315,20 +351,7 @@ export function useTypingEngine({
       if (event.key === 'Tab') {
         if (!codeMode) return;
         event.preventDefault();
-        if (status === 'paused') return;
-        const pos = typedText.length;
-        const expected = passageText[pos];
-        if (expected === '\t') {
-          processSequence('\t');
-        } else if (expected === ' ') {
-          let spaceCount = 0;
-          while (spaceCount < tabSize && passageText[pos + spaceCount] === ' ') {
-            spaceCount += 1;
-          }
-          processSequence(' '.repeat(Math.max(1, spaceCount)));
-        } else {
-          processSequence(' ');
-        }
+        processTab();
         return;
       }
 
@@ -349,21 +372,7 @@ export function useTypingEngine({
 
       if (event.key === 'Enter') {
         event.preventDefault();
-        const pos = typedText.length;
-        const expected = passageText[pos];
-        if (expected === '\n') {
-          let seq = '\n';
-          if (codeMode && autoIndent) {
-            let i = pos + 1;
-            while (i < passageText.length && passageText[i] === ' ') {
-              seq += ' ';
-              i += 1;
-            }
-          }
-          processSequence(seq);
-        } else if (expected === ' ') {
-          processSequence(' ');
-        }
+        processEnter();
         return;
       }
 
@@ -376,15 +385,12 @@ export function useTypingEngine({
     [
       status,
       codeMode,
-      tabSize,
-      autoIndent,
-      passageText,
-      typedText.length,
       pause,
       resume,
+      processTab,
       processBackspace,
+      processEnter,
       processCharacter,
-      processSequence,
     ]
   );
 
@@ -412,7 +418,10 @@ export function useTypingEngine({
     liveMetrics,
     handleKeyDown,
     processCharacter,
+    processSequence,
     processBackspace,
+    processTab,
+    processEnter,
     pause,
     resume,
     reset,

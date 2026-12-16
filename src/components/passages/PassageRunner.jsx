@@ -384,6 +384,7 @@ export function PassageRunner({
       badgeLabel={`${passage.type.toUpperCase()}${passage.language ? ` • ${passage.language.toUpperCase()}` : ''}`}
       timerText={formatDuration(engine.elapsedSeconds)}
       progressPct={progressPct}
+      accuracyPct={engine.liveMetrics.accuracy}
       status={engine.status}
       onExit={() => {
         engine.reset();
@@ -409,7 +410,11 @@ export function PassageRunner({
         status={engine.status}
         onKeyDown={engine.handleKeyDown}
         onCharacterInput={engine.processCharacter}
+        onSequenceInput={engine.processSequence}
         onBackspaceInput={engine.processBackspace}
+        onEnterInput={engine.processEnter}
+        onTabInput={isCode ? engine.processTab : undefined}
+        showTabButton={isCode}
         onResume={engine.resume}
         preserveWhitespace={isCode}
         showWhitespace={showWhitespace}

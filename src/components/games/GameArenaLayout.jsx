@@ -4,6 +4,13 @@ import { PracticeLayout } from '../layout/PracticeLayout';
 import { HanaPanelCompact } from '../companion/HanaPanel';
 import { VirtualKeyboard } from '../keyboard/VirtualKeyboard';
 import { useApp } from '../../context/AppContext';
+import {
+  INPUT_SENTINEL,
+  isUnreliableKeyDown,
+  resolveMobileInputEvent,
+  resetInputWithSentinel,
+  focusMobileInputElement,
+} from '../../utils/mobileInput';
 
 /**
  * Shared accessible Focus-Mode container for KeyPilot interactive arcade games.
@@ -22,6 +29,7 @@ export function GameArenaLayout({
   onRestart,
   onCharacter,
   onBackspace,
+  accuracyPct = null,
   stats = [],
   nextChar = null,
   upcomingChar = null,
@@ -32,15 +40,20 @@ export function GameArenaLayout({
 }) {
   const { settings } = useApp();
   const inputRef = useRef(null);
+  const composingTextRef = useRef('');
+  const suppressDupInputRef = useRef(null);
   const [isFocused, setIsFocused] = useState(true);
 
-  const focusInput = useCallback(() => {
-    inputRef.current?.focus({ preventScroll: true });
-  }, []);
+  const focusInput = useCallback((forceReopen = false) => {
+    if (status === 'paused' || status === 'completed') return;
+    focusMobileInputElement(inputRef.current, { forceReopen });
+  }, [status]);
 
   useEffect(() => {
+    composingTextRef.current = '';
+    resetInputWithSentinel(inputRef.current);
     if (status === 'running' || status === 'idle') {
-      focusInput();
+      focusInput(false);
     }
   }, [status, focusInput]);
 
@@ -56,12 +69,14 @@ export function GameArenaLayout({
   }, [status, onPause]);
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Escape' || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === 'Unidentified') return;
+    if (e.key === 'Escape' || e.ctrlKey || eventHasModifiers(e)) return;
+    if (isUnreliableKeyDown(e)) return;
 
     if (e.key === 'Backspace') {
       e.preventDefault();
-      if (e.currentTarget.value) e.currentTarget.value = '';
+      suppressDupInputRef.current = { ts: performance.now(), kind: 'Backspace', char: null };
+      queueMicrotask(() => { suppressDupInputRef.current = null; });
+      resetInputWithSentinel(e.currentTarget);
       if (status === 'paused') return;
       onBackspace?.();
       return;
@@ -73,19 +88,92 @@ export function GameArenaLayout({
         return;
       }
       e.preventDefault();
+      suppressDupInputRef.current = { ts: performance.now(), kind: 'char', char: e.key };
+      queueMicrotask(() => { suppressDupInputRef.current = null; });
       if (status === 'paused') return;
       onCharacter?.(e.key);
     }
   };
 
-  const handleMobileInputChange = (e) => {
-    const val = e.target.value;
-    if (!val) return;
-    const ch = val.slice(-1);
-    e.target.value = '';
-    if (status === 'paused') return;
-    onCharacter?.(ch);
+  function eventHasModifiers(e) {
+    return Boolean(e.ctrlKey || e.metaKey || e.altKey);
+  }
+
+  const handleBeforeInput = (e) => {
+    if (status === 'paused' || status === 'completed') {
+      e.preventDefault();
+      return;
+    }
+    const native = e.nativeEvent;
+    if (
+      !native?.isComposing &&
+      (native?.inputType === 'deleteContentBackward' || native?.inputType === 'deleteWordBackward') &&
+      e.currentTarget.value === ''
+    ) {
+      e.preventDefault();
+      onBackspace?.();
+      resetInputWithSentinel(e.currentTarget);
+    }
   };
+
+  const handleNativeInput = (e) => {
+    const el = e.currentTarget;
+    if (status === 'paused' || status === 'completed') {
+      composingTextRef.current = '';
+      resetInputWithSentinel(el);
+      return;
+    }
+    const native = e.nativeEvent;
+    const res = resolveMobileInputEvent({
+      rawValue: el.value,
+      prevComposingText: composingTextRef.current,
+      isComposing: Boolean(native?.isComposing),
+      inputType: native?.inputType || '',
+    });
+    composingTextRef.current = res.nextComposingText;
+
+    const dup = suppressDupInputRef.current;
+    if (dup && performance.now() - dup.ts < 30) {
+      if (
+        (dup.kind === 'Backspace' && res.backspaces > 0 && !res.inserted) ||
+        (dup.char && res.inserted === dup.char && res.backspaces === 0)
+      ) {
+        suppressDupInputRef.current = null;
+        if (res.shouldResetSentinel) resetInputWithSentinel(el);
+        return;
+      }
+    }
+
+    for (let i = 0; i < res.backspaces; i += 1) {
+      onBackspace?.();
+    }
+    if (res.inserted) {
+      for (let i = 0; i < res.inserted.length; i += 1) {
+        onCharacter?.(res.inserted[i]);
+      }
+    }
+    if (res.shouldResetSentinel) {
+      resetInputWithSentinel(el);
+    }
+  };
+
+  const handleCompositionEnd = (e) => {
+    const el = e.currentTarget;
+    if (composingTextRef.current.length > 0 || el.value !== INPUT_SENTINEL) {
+      handleNativeInput({
+        currentTarget: el,
+        nativeEvent: { isComposing: false, inputType: 'insertFromComposition' },
+      });
+    }
+  };
+
+  const derivedAccuracyPct = (() => {
+    if (typeof accuracyPct === 'number') return accuracyPct;
+    const accStat = stats.find((s) => /acc/i.test(String(s.label || '')));
+    if (!accStat) return null;
+    const parsed = Number.parseInt(String(accStat.value).replace(/[^0-9]/g, ''), 10);
+    return Number.isFinite(parsed) ? parsed : null;
+  })();
 
   const statsRow = (
     <div className="space-y-1.5">
@@ -142,6 +230,7 @@ export function GameArenaLayout({
       badgeLabel={badgeLabel}
       timerText={timerText}
       progressPct={progressPct}
+      accuracyPct={derivedAccuracyPct}
       status={status}
       isInProgress={status === 'running' || status === 'paused'}
       onExit={onExit}
@@ -158,7 +247,7 @@ export function GameArenaLayout({
       bottomDock={bottomDock}
     >
       <div
-        onClick={focusInput}
+        onClick={() => focusInput(typeof window !== 'undefined' && window.innerWidth <= 767)}
         className="relative rounded-2xl border p-3 sm:p-4 flex-1 min-h-0 flex flex-col justify-between gap-2.5 select-none cursor-text overflow-y-auto"
         style={{
           backgroundColor: 'var(--kp-bg-elevated)',
@@ -169,18 +258,37 @@ export function GameArenaLayout({
         <input
           ref={inputRef}
           type="text"
-          value=""
-          onChange={handleMobileInputChange}
+          inputMode="text"
+          onBeforeInput={handleBeforeInput}
+          onInput={handleNativeInput}
+          onCompositionEnd={handleCompositionEnd}
           onKeyDown={handleKeyDown}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
+          readOnly={status === 'paused' || status === 'completed'}
           autoFocus
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="off"
           spellCheck={false}
           aria-label={`${title} typing input`}
-          className="sr-only"
+          style={{
+            position: 'absolute',
+            top: '50%',
+            left: 0,
+            width: '1px',
+            height: '16px',
+            fontSize: '16px',
+            lineHeight: '16px',
+            opacity: 0,
+            padding: 0,
+            margin: 0,
+            border: 0,
+            background: 'transparent',
+            color: 'transparent',
+            caretColor: 'transparent',
+            pointerEvents: 'none',
+          }}
         />
 
         {children}

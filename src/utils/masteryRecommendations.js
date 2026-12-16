@@ -5,9 +5,57 @@ import {
   computeSessionPerformanceSummary,
   formatBigramDisplay,
   formatTrigramDisplay,
+  isTargetAllowedByLearnedKeys,
   isValidCompletedSession,
 } from './adaptiveEngine.js';
 import { getDueRevisionItems } from './revisionScheduler.js';
+
+const LOWERCASE_LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('');
+
+/**
+ * Returns a Set of single-character keys (lowercase) learned up through completed
+ * or currently unlocked Academy stages, or null once the full keyboard is unlocked.
+ */
+export function getLearnedKeysSet({
+  stages = [],
+  stageProgress = {},
+  stageUnlocks = {},
+  isUnlockedFn = null,
+} = {}) {
+  if (!Array.isArray(stages) || stages.length === 0) return null;
+  const checkUnlocked = (stage) =>
+    isUnlockedFn ? isUnlockedFn(stage) : isStageUnlocked(stage, stageProgress, stageUnlocks);
+
+  const learned = new Set();
+  for (const s of stages) {
+    if (!s) continue;
+    const reached = Boolean(stageProgress?.[s.id]?.completed) || checkUnlocked(s);
+    if (!reached) continue;
+    const keys = Array.isArray(s.learnedKeys) ? s.learnedKeys : [];
+    if (keys.includes('Full Keyboard') || Number(s.stageNumber) >= 340) {
+      return null;
+    }
+    if (!s.restrictedKeysMode || keys.includes('all-letters')) {
+      for (const ch of LOWERCASE_LETTERS) learned.add(ch);
+      learned.add(' ');
+      learned.add(',');
+      learned.add('.');
+      learned.add('/');
+      learned.add(';');
+    }
+    for (const k of keys) {
+      if (typeof k === 'string' && k.length === 1) {
+        learned.add(k.toLowerCase());
+      }
+    }
+  }
+
+  if (learned.size === 0) {
+    learned.add('f');
+    learned.add('j');
+  }
+  return learned;
+}
 
 /**
  * Deterministic local mastery-based recommendation engine.
@@ -88,16 +136,34 @@ export function computeMasteryRecommendation({
     : 0;
   const perfSummary = { ...strictPerf, recentWpm, recentAccuracy };
 
+  const learnedKeysSet = getLearnedKeysSet({
+    stages,
+    stageProgress,
+    stageUnlocks,
+    isUnlockedFn,
+  });
+
   const analysis = analyzeKeyboardStats(
     keyboardStats,
     adaptiveProgress,
     MIN_KEY_SAMPLE_SIZE,
-    timingStats
+    timingStats,
+    { allowedKeys: learnedKeysSet }
   );
   const weakestKey = analysis.weakKeys?.[0] || null;
   const slowBigram = analysis.slowBigrams?.[0] || null;
   const difficultTrigram = analysis.difficultTrigrams?.[0] || null;
-  const dueRevision = revisionSchedule ? getDueRevisionItems(revisionSchedule, Date.now(), 4) : null;
+  const rawDueRevision = revisionSchedule ? getDueRevisionItems(revisionSchedule, Date.now(), 4) : null;
+  const dueItemsFiltered = rawDueRevision?.dueItems
+    ? rawDueRevision.dueItems.filter((item) => isTargetAllowedByLearnedKeys(item.target, learnedKeysSet))
+    : [];
+  const dueRevision = rawDueRevision
+    ? {
+        ...rawDueRevision,
+        dueItems: dueItemsFiltered,
+        totalDueCount: dueItemsFiltered.length,
+      }
+    : null;
 
   const completedStages = stages.filter((s) => stageProgress[s.id]?.completed);
   const isNewUser = completedStages.length === 0 && safeSessions.length === 0;
@@ -226,7 +292,10 @@ export function computeMasteryRecommendation({
       to: '/weak-keys',
       state: {
         autoDrill: {
-          targetKeys: targetKeys.length > 0 ? targetKeys : ['a', 's', 'd', 'f'],
+          targetKeys:
+            targetKeys.length > 0
+              ? targetKeys
+              : Array.from(learnedKeysSet || ['f', 'j']).filter((k) => k !== ' ').slice(0, 4),
           targetBigrams: dueBgs,
           targetTrigrams: dueTgs,
           revisionTargets: dueRevision.dueItems.map((i) => i.id),

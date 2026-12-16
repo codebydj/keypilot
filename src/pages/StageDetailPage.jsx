@@ -65,6 +65,7 @@ export function StageDetailPage() {
     timingStats,
     adaptiveProgress,
     recordStageResult,
+    completeGuideStage,
     recordKeyAttempt,
     getKeyboardStatsSnapshot,
   } = useApp();
@@ -99,7 +100,7 @@ export function StageDetailPage() {
   const [showLearnedKeys, setShowLearnedKeys] = useState(false);
 
   const exercisesList = useMemo(() => {
-    if (!stage) return [];
+    if (!stage || stage.isInfoStage) return [];
     const base = Array.isArray(stage.exercises) && stage.exercises.length > 0
       ? stage.exercises
       : [{ id: 'ex-1', type: 'practice', label: 'Main Exercise', instructions: stage.objective, text: stage.exerciseText, targetAccuracy: stage.requiredAccuracy, targetWpm: stage.recommendedWpm }];
@@ -403,8 +404,9 @@ export function StageDetailPage() {
   );
 
   const engine = useTypingEngine({
-    passageText: stage && unlocked && activeExercise ? activeExercise.text : '',
+    passageText: stage && unlocked && !stage.isInfoStage && activeExercise ? activeExercise.text : '',
     modeSeconds: 0,
+    codeMode: Boolean(stage?.usesTab),
     onComplete: handleExerciseComplete,
     onKeyAttempt: handleKeyAttempt,
     stopOnError: Boolean(settings.stopOnError),
@@ -491,6 +493,91 @@ export function StageDetailPage() {
     );
   }
 
+  if (stage.isInfoStage) {
+    const handleCompleteGuide = () => {
+      completeGuideStage(stage);
+      if (nextStage) {
+        navigate(`/academy/${nextStage.id}`);
+      } else {
+        navigate('/lessons');
+      }
+    };
+
+    const guideHighlightChar =
+      Array.isArray(stage.newKeys) && stage.newKeys.length > 0 ? stage.newKeys[0] : 'f';
+
+    return (
+      <PracticeLayout
+        title={`Stage ${stage.stageNumber}: ${stage.title}`}
+        badgeLabel={`${stage.unitTitle || stage.sectionTitle} • Guide`}
+        status="idle"
+        isInProgress={false}
+        onExit={() => navigate('/lessons')}
+        disableTabRestart
+        pickerLabel={stage.sectionTitle}
+        pickerItems={pickerItems}
+        prevTarget={
+          prevStage
+            ? {
+                label: `Stage ${prevStage.stageNumber}`,
+                unlocked: isStageUnlocked(prevStage, stageProgress, stageUnlocks),
+                onSelect: () => navigate(`/academy/${prevStage.id}`),
+              }
+            : null
+        }
+        nextTarget={
+          nextStage
+            ? {
+                label: `Stage ${nextStage.stageNumber}`,
+                unlocked: isStageUnlocked(nextStage, stageProgress, stageUnlocks),
+                reason: `Complete Stage ${stage.stageNumber} to unlock`,
+                onSelect: () => navigate(`/academy/${nextStage.id}`),
+              }
+            : null
+        }
+        bottomDock={
+          <VirtualKeyboard
+            nextChar={guideHighlightChar}
+            showFingerColors={settings.showFingerHints}
+            respectDisplaySetting
+            compact
+            showMergedFingerGuide
+          />
+        }
+      >
+        <div
+          className="rounded-2xl border p-6 sm:p-8 max-w-2xl mx-auto w-full space-y-4 text-center"
+          style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
+        >
+          <div className="inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1 rounded-full" style={{ backgroundColor: 'var(--kp-bg-subtle)', color: 'var(--kp-accent)' }}>
+            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Guided Posture &amp; Finger Setup</span>
+          </div>
+          <h1 className="text-xl sm:text-2xl font-extrabold">{stage.title}</h1>
+          <p className="text-sm leading-relaxed" style={{ color: 'var(--kp-text-muted)' }}>
+            {stage.objective}
+          </p>
+          {stage.keyGuidance && (
+            <p className="text-xs sm:text-sm rounded-xl border p-3.5" style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)', color: 'var(--kp-text)' }}>
+              {stage.keyGuidance}
+            </p>
+          )}
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={handleCompleteGuide}
+              className="min-h-11 inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-sm font-extrabold cursor-pointer"
+              style={{ backgroundColor: 'var(--kp-accent)', color: 'var(--kp-accent-contrast)' }}
+            >
+              <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+              <span>{nextStage ? `Complete & Continue to Stage ${nextStage.stageNumber}` : 'Mark Complete'}</span>
+            </button>
+          </div>
+        </div>
+      </PracticeLayout>
+    );
+  }
+
   const currentExText = activeExercise?.text || '';
   const remainingChars = Math.max(0, currentExText.length - engine.typedText.length);
   const completedCount = exercisesList.filter((_, idx) => Boolean(exerciseResults[idx])).length;
@@ -528,6 +615,20 @@ export function StageDetailPage() {
         style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
       >
         <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+          {stageProgress?.[stage.id]?.completed &&
+            stageProgress?.[stage.id]?.legacyCompleted &&
+            !stageProgress?.[stage.id]?.masteredInV2 && (
+              <span
+                className="text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0"
+                style={{
+                  backgroundColor: 'var(--kp-bg-subtle)',
+                  borderColor: 'var(--kp-border)',
+                  color: 'var(--kp-text-muted)',
+                }}
+              >
+                Updated, replay optional
+              </span>
+            )}
           <span className="font-bold truncate" style={{ color: 'var(--kp-text)' }}>
             {stage.objective}
           </span>
@@ -683,6 +784,7 @@ export function StageDetailPage() {
       badgeLabel={`${stage.unitTitle || stage.sectionTitle} • ${stage.difficulty}`}
       timerText={formatDuration(engine.elapsedSeconds)}
       progressPct={stageProgressPct}
+      accuracyPct={engine.liveMetrics.accuracy}
       status={engine.status}
       onExit={() => navigate('/lessons')}
       onPause={engine.pause}
@@ -709,11 +811,15 @@ export function StageDetailPage() {
       }
       pickerLabel={stage.sectionTitle}
       pickerItems={pickerItems}
+      disableTabRestart={Boolean(stage?.usesTab)}
       statsRow={statsRow}
       bottomDock={bottomDock}
     >
       <TypingArea
         compact
+        preserveWhitespace={Boolean(stage?.usesTab)}
+        showWhitespace={Boolean(stage?.usesTab)}
+        showTabButton={Boolean(stage?.usesTab)}
         passage={{
           id: `${stage.id}-${activeExercise?.id || 'ex'}`,
           category: `${activeExercise?.label || 'Exercise'} (${exerciseIdx + 1}/${exercisesList.length})`,
@@ -724,7 +830,10 @@ export function StageDetailPage() {
         status={engine.status}
         onKeyDown={engine.handleKeyDown}
         onCharacterInput={engine.processCharacter}
+        onSequenceInput={engine.processSequence}
         onBackspaceInput={engine.processBackspace}
+        onEnterInput={engine.processEnter}
+        onTabInput={stage?.usesTab ? engine.processTab : undefined}
         onResume={engine.resume}
       />
     </PracticeLayout>

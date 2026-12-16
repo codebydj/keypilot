@@ -83,8 +83,8 @@ describe('Phase 7E — Complete Anime Character Artwork Integration (v0.8.0)', (
 
     assert.ok(analyticsSrc.includes('mochi-explain'));
     assert.ok(analyticsSrc.includes('mochi-stand'));
-    assert.ok(lessonsSrc.includes('yuki-explain'));
-    assert.ok(lessonsSrc.includes('yuki-stand'));
+    assert.ok(lessonsSrc.includes('CurriculumSection'));
+    assert.ok(lessonsSrc.includes('AcademyHero'));
     assert.ok(missionsSrc.includes('HanaCompanion'));
     assert.ok(missionsSrc.includes('sticker.heart'));
     assert.ok(breakSrc.includes('pip'));

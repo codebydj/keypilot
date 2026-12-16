@@ -262,13 +262,13 @@ export const BADGES = [
   {
     id: 'stages-600',
     name: 'Grand Academy Graduate',
-    description: 'Complete all 600 Academy stages.',
+    description: 'Complete all 684 Academy stages.',
     category: 'Curriculum',
     rarity: 'Legendary',
     icon: 'Trophy',
     xp: 500,
     hidden: false,
-    check: (ctx) => ctx.completedStages >= 600,
+    check: (ctx) => ctx.completedStages >= 684,
   },
 
   // Keyboard Mastery

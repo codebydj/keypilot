@@ -1,4 +1,4 @@
-export const CURRICULUM_VERSION = 2;
+export const CURRICULUM_VERSION = 3;
 
 export const DEFAULT_CURRICULUM_META = {
   schemaVersion: 1,
@@ -56,7 +56,10 @@ export function migrateLegacyCurriculumState({
   for (const [stageId, entry] of Object.entries(safeProgress)) {
     if (!entry || typeof entry !== 'object') continue;
     const isCompleted = Boolean(entry.completed);
-    if (isCompleted && !entry.masteredInV2) {
+    const isLegacyUpdated =
+      isCompleted &&
+      (currentMeta.curriculumVersion < CURRICULUM_VERSION || !entry.masteredInV2);
+    if (isLegacyUpdated) {
       legacyIds.push(stageId);
       nextProgress[stageId] = {
         ...entry,

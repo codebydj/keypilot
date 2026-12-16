@@ -88,12 +88,35 @@ export function computeSessionPerformanceSummary(sessions = []) {
   };
 }
 
+export function isTargetAllowedByLearnedKeys(target = '', allowedKeys = null) {
+  if (!allowedKeys) return true;
+  const allowedSet =
+    allowedKeys instanceof Set
+      ? allowedKeys
+      : new Set(Array.from(allowedKeys).map((k) => String(k).toLowerCase()));
+  const str = String(target || '').toLowerCase();
+  if (!str) return false;
+  for (let i = 0; i < str.length; i += 1) {
+    if (!allowedSet.has(str[i])) return false;
+  }
+  return true;
+}
+
 export function analyzeKeyboardStats(
   keyboardStats = {},
   adaptiveProgress = {},
   minSample = MIN_KEY_SAMPLE_SIZE,
-  timingStats = null
+  timingStats = null,
+  options = {}
 ) {
+  const allowedKeys = options?.allowedKeys || null;
+  const allowedSet = allowedKeys
+    ? allowedKeys instanceof Set
+      ? allowedKeys
+      : new Set(Array.from(allowedKeys).map((k) => String(k).toLowerCase()))
+    : null;
+  const isKeyAllowed = (k) => !allowedSet || allowedSet.has(String(k || '').toLowerCase());
+  const isSeqAllowed = (seq) => !allowedSet || isTargetAllowedByLearnedKeys(seq, allowedSet);
   const now = Date.now();
   const timingKeys = timingStats?.keys && typeof timingStats.keys === 'object' ? timingStats.keys : {};
   const timingBigrams =
@@ -203,22 +226,23 @@ export function analyzeKeyboardStats(
     });
 
   const qualified = entries.filter((e) => e.hasEnoughData);
-  const weakKeys = qualified
+  const qualifiedForTips = qualified.filter((e) => isKeyAllowed(e.key));
+  const weakKeys = qualifiedForTips
     .filter((e) => e.accuracy < 85)
     .sort((a, b) => a.accuracy - b.accuracy || b.incorrect - a.incorrect);
 
   const slowKeys = entries
-    .filter((e) => e.isSlowKey)
+    .filter((e) => e.isSlowKey && isKeyAllowed(e.key))
     .sort((a, b) => b.avgLatencyMs - a.avgLatencyMs);
 
   const slowestKeys = entries
-    .filter((e) => e.timingAttempts >= minSample && e.avgLatencyMs > 0)
+    .filter((e) => e.timingAttempts >= minSample && e.avgLatencyMs > 0 && isKeyAllowed(e.key))
     .sort((a, b) => b.avgLatencyMs - a.avgLatencyMs)
     .slice(0, 10);
 
-  // Bigram analysis (keeping the minSample = 10 threshold)
+  // Bigram analysis (keeping minSample = 10 threshold; filtered to learned keys when constrained)
   const qualifiedBigramEntries = Object.entries(timingBigrams)
-    .filter(([, b]) => (b?.attempts || 0) >= minSample && (b?.avgLatencyMs || 0) > 0)
+    .filter(([bg, b]) => (b?.attempts || 0) >= minSample && (b?.avgLatencyMs || 0) > 0 && isSeqAllowed(bg))
     .map(([bigram, b]) => ({
       bigram,
       display: formatBigramDisplay(bigram),
@@ -253,9 +277,9 @@ export function analyzeKeyboardStats(
 
   const slowBigrams = slowestBigrams.filter((b) => b.isSlow);
 
-  // Trigram analysis (keeping minSample threshold)
+  // Trigram analysis (keeping minSample threshold; filtered to learned keys when constrained)
   const qualifiedTrigramEntries = Object.entries(timingTrigrams)
-    .filter(([, t]) => (t?.attempts || 0) >= minSample)
+    .filter(([tg, t]) => (t?.attempts || 0) >= minSample && isSeqAllowed(tg))
     .map(([trigram, t]) => {
       const errRate = t.attempts > 0 ? Math.round(((t.errors || 0) / t.attempts) * 1000) / 10 : 0;
       return {
@@ -295,9 +319,9 @@ export function analyzeKeyboardStats(
   const recoveredKeys = entries.filter((e) => e.recoveryStatus === 'recovered');
 
   const masteredKeys = entries.filter((e) => e.isMastered);
-  const mostIncorrectKeys = [...qualified].sort((a, b) => b.incorrect - a.incorrect).slice(0, 5);
-  const lowestAccuracyKeys = [...qualified].sort((a, b) => a.accuracy - b.accuracy).slice(0, 5);
-  const staleKeys = qualified.filter((e) => e.daysSince !== null && e.daysSince >= STALE_DAYS_THRESHOLD);
+  const mostIncorrectKeys = [...qualifiedForTips].sort((a, b) => b.incorrect - a.incorrect).slice(0, 5);
+  const lowestAccuracyKeys = [...qualifiedForTips].sort((a, b) => a.accuracy - b.accuracy).slice(0, 5);
+  const staleKeys = qualifiedForTips.filter((e) => e.daysSince !== null && e.daysSince >= STALE_DAYS_THRESHOLD);
 
   const totalAttempts = entries.reduce((sum, e) => sum + e.total, 0);
   const totalCorrect = entries.reduce((sum, e) => sum + e.correct, 0);
@@ -312,10 +336,10 @@ export function analyzeKeyboardStats(
       text: 'Complete a Quick Test or Lesson so KeyPilot can gather at least 10 attempts per key.',
       actionType: 'quick-test',
     });
-  } else if (qualified.length === 0) {
+  } else if (qualifiedForTips.length === 0) {
     recommendations.push({
       id: 'need-more-samples',
-      text: `Keep practicing! Keys need at least ${minSample} attempts before being classified as weak.`,
+      text: `Keep practicing! Learned keys need at least ${minSample} attempts before being classified as weak.`,
       actionType: 'quick-test',
     });
   } else {

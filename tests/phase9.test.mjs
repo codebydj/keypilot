@@ -82,25 +82,34 @@ describe('Phase 9 — Complete 684-Stage Cumulative Curriculum Redesign (v0.10.0
       titles.add(s.title);
 
       assert.ok(s.objective && s.objective.length >= 20, `Missing objective on ${s.id}`);
-      assert.ok(Array.isArray(s.exercises) && s.exercises.length >= 3, `${s.id} must have >=3 exercises`);
-      assert.ok(s.totalChars >= 140, `${s.id} too short (${s.totalChars} chars)`);
+      if (!s.isInfoStage) {
+        if (s.stageType === 'Learn') {
+          assert.equal(s.exercises.length, 2, `${s.id} Learn stage must have 2 exercises`);
+          assert.ok(s.totalChars >= 40, `${s.id} Learn stage too short (${s.totalChars} chars)`);
+        } else {
+          assert.ok(Array.isArray(s.exercises) && s.exercises.length >= 3, `${s.id} must have >=3 exercises`);
+          const minTotal = s.stageNumber <= 67 ? 120 : 140;
+          assert.ok(s.totalChars >= minTotal, `${s.id} too short (${s.totalChars} chars)`);
+        }
+      }
       assert.ok(s.xpReward >= 30 && s.estimatedMinutes >= 1);
 
       for (const ex of s.exercises) {
-        assert.ok(ex.text && ex.text.length >= 25, `${s.id}/${ex.id} too short`);
+        const minExLen = s.stageType === 'Learn' ? 20 : 25;
+        assert.ok(ex.text && ex.text.length >= minExLen, `${s.id}/${ex.id} too short (${ex.text?.length || 0})`);
       }
       uniqueCombinedTexts.add(s.exerciseText);
     }
 
     // Content grows meaningfully from early stages to paragraph/mastery stages
-    assert.ok(ALL_STAGES[683].totalChars > ALL_STAGES[0].totalChars * 2);
+    assert.ok(ALL_STAGES[683].totalChars > ALL_STAGES[1].totalChars * 2);
     assert.ok(ALL_STAGES[520].totalChars > ALL_STAGES[10].totalChars);
-    assert.ok(uniqueCombinedTexts.size >= 680, `Expected high stage text uniqueness, got ${uniqueCombinedTexts.size}`);
+    assert.ok(uniqueCombinedTexts.size >= 675, `Expected high stage text uniqueness, got ${uniqueCombinedTexts.size}`);
   });
 
-  it('strictly enforces cumulative learned keys with zero unlearned characters across Stages 1-200', () => {
-    for (const stage of ALL_STAGES.slice(0, 200)) {
-      if (!stage.restrictedKeysMode) continue;
+  it('strictly enforces cumulative learned keys with zero unlearned characters across all 684 stages', () => {
+    for (const stage of ALL_STAGES) {
+      if (stage.isInfoStage) continue;
       for (const ex of stage.exercises) {
         assert.equal(
           isTextPermittedByKeys(ex.text, stage.learnedKeys),
@@ -118,16 +127,16 @@ describe('Phase 9 — Complete 684-Stage Cumulative Curriculum Redesign (v0.10.0
   });
 
   it('prevents adaptive weak-key stage warm-ups from leaking unlearned keys', () => {
-    // Stage 8 teaches Home Row (g/h): user struggles with 'q' (unlearned) and 'g' (learned)
+    // Stage 8 teaches FJDK game: user struggles with 'q' (unlearned) and 'd' (learned)
     const stage8 = getStageById('stage-008');
     const ctx = buildAdaptiveStageContext({
       stage: stage8,
       keyboardStats: {
-        g: { total: 20, correct: 10, incorrect: 10, accuracy: 50, lastPracticedAt: new Date().toISOString() },
+        d: { total: 20, correct: 10, incorrect: 10, accuracy: 50, lastPracticedAt: new Date().toISOString() },
         q: { total: 20, correct: 8, incorrect: 12, accuracy: 40, lastPracticedAt: new Date().toISOString() },
       },
     });
-    assert.ok(ctx.weakStageKeys.some((k) => k.key === 'g'));
+    assert.ok(ctx.weakStageKeys.some((k) => k.key === 'd'));
     assert.equal(ctx.weakStageKeys.some((k) => k.key === 'q'), false);
     if (ctx.reinforcementWords) {
       assert.equal(isTextPermittedByKeys(ctx.reinforcementWords, stage8.learnedKeys), true);

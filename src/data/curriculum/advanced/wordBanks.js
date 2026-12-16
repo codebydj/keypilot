@@ -15,6 +15,6 @@ export const ADVANCED_PARAGRAPHS = [
   'Version control commit logs, JSON configuration files, and spreadsheet formulas demand effortless switching between lowercase words, uppercase acronyms, digits, and paired punctuation.',
   'When transitioning from home row anchors toward symbols like brackets, ampersands, and percent signs, rely on steady opposite-hand Shift timing rather than glancing down at keycaps.',
   'Reliable accuracy stays profitable long after a practice sprint finishes: avoiding repeated Backspace corrections saves far more total time than reckless bursts followed by pauses.',
-  'Morning analytics charts reveal clear progress over thirty days—small five-percent accuracy gains on neglected keys like Q, Z, and backslash steadily unlock higher sustained WPM.',
+  'Morning analytics charts reveal clear progress over thirty days - small five-percent accuracy gains on neglected keys like Q, Z, and backslash steadily unlock higher sustained WPM.',
   'Completing structured chapters trains methodical discipline alongside muscle memory. Each milestone builds directly onto the finger geometry mastered in earlier stages.',
 ];

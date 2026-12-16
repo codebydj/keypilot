@@ -376,6 +376,7 @@ export function QuickTest() {
         badgeLabel={modeConfig.label}
         timerText={displayTime}
         progressPct={progressPct}
+        accuracyPct={engine.liveMetrics.accuracy}
         status={engine.status}
         onExit={handleExitFocus}
         onPause={engine.pause}
@@ -393,7 +394,9 @@ export function QuickTest() {
           status={engine.status}
           onKeyDown={engine.handleKeyDown}
           onCharacterInput={engine.processCharacter}
+          onSequenceInput={engine.processSequence}
           onBackspaceInput={engine.processBackspace}
+          onEnterInput={engine.processEnter}
           onResume={engine.resume}
         />
       </PracticeLayout>

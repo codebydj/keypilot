@@ -397,6 +397,7 @@ export function AdaptivePractice({
       badgeLabel={`Level ${difficultyLevel}: ${drill.difficultyInfo.label}`}
       timerText={formatDuration(engine.elapsedSeconds)}
       progressPct={progressPct}
+      accuracyPct={engine.liveMetrics.accuracy}
       status={engine.status}
       onExit={() => {
         engine.reset();
@@ -420,7 +421,9 @@ export function AdaptivePractice({
         status={engine.status}
         onKeyDown={engine.handleKeyDown}
         onCharacterInput={engine.processCharacter}
+        onSequenceInput={engine.processSequence}
         onBackspaceInput={engine.processBackspace}
+        onEnterInput={engine.processEnter}
         onResume={engine.resume}
       />
     </PracticeLayout>

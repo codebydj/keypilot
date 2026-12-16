@@ -372,6 +372,7 @@ export function KeyboardPracticePanel() {
         badgeLabel={fingerId ? 'Finger Drill' : 'Keyboard Drill'}
         timerText={formatDuration(engine.elapsedSeconds)}
         progressPct={progressPct}
+        accuracyPct={engine.liveMetrics.accuracy}
         status={engine.status}
         onExit={() => {
           engine.reset();
@@ -398,7 +399,9 @@ export function KeyboardPracticePanel() {
           status={engine.status}
           onKeyDown={engine.handleKeyDown}
           onCharacterInput={engine.processCharacter}
+          onSequenceInput={engine.processSequence}
           onBackspaceInput={engine.processBackspace}
+          onEnterInput={engine.processEnter}
           onResume={engine.resume}
         />
       </PracticeLayout>

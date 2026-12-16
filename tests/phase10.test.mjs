@@ -180,7 +180,7 @@ describe('Phase 10 — Advanced Learning, Gamification & UX Upgrade (v0.11.0)', 
 
     const rec = computeMasteryRecommendation({
       stages: ALL_STAGES,
-      stageProgress: { 'stage-001': { completed: true } },
+      stageProgress: { 'stage-001': { completed: true }, 'stage-005': { completed: true }, 'stage-024': { completed: true } },
       sessions: [{ durationSeconds: 25, totalKeystrokes: 80, wpm: 45, accuracy: 92, timestamp: new Date(now).toISOString() }],
       keyboardStats,
       timingStats,

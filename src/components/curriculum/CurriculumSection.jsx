@@ -1,319 +1,246 @@
-import { useState, useMemo } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Lock, Unlock, CheckCircle2, Map, LayoutGrid } from 'lucide-react';
+import { useState, useMemo, useEffect } from 'react';
+import { ChevronDown, CheckCircle2, Lock } from 'lucide-react';
 import { CURRICULUM_SECTIONS, getStagesBySection, isStageUnlocked } from '../../data/curriculum';
-import { getBannerIdForChapter } from '../../data/art/artManifest';
 import { computeSectionProgress } from '../../utils/curriculumMetrics';
-import { resolveStageDifficultyTier } from '../../utils/lessonPresentation';
-import { pickContextualDialogue } from '../../data/companion/dialogue';
-import { BannerStrip } from '../art/BannerStrip';
-import { HanaCompanion } from '../companion/HanaCompanion';
-import { PipCompanion } from '../companion/PipCompanion';
-import { AcademyStageCard } from './AcademyStageCard';
+import {
+  groupStagesForChapterPath,
+  resolveStageDifficultyTier,
+} from '../../utils/lessonPresentation';
 import { DifficultyBadge } from './DifficultyBadge';
-import { StagePreviewModal } from './StagePreviewModal';
+import { StagePathRow } from './StagePathRow';
 
-const STAGES_PER_PAGE = 20;
-
+/**
+ * 12 Chapters Accordion: only the active/selected chapter is open at a time.
+ * Inside an open chapter, renders a vertical learning path grouped by key pair
+ * (Learn -> Review -> Practice) and unit checkpoints.
+ */
 export function CurriculumSection({
   stageProgress,
   stageUnlocks,
   recommendedStageId = null,
   currentSectionId = null,
-  onOpenStage,
+  openSectionOverride = null,
+  onInspectStage,
 }) {
-  const prefersReducedMotion = useReducedMotion();
-  const [selectedSectionId, setSelectedSectionId] = useState(
-    currentSectionId || CURRICULUM_SECTIONS[0].id
-  );
-  const [page, setPage] = useState(0);
-  const [chapterLayout, setChapterLayout] = useState('map'); // 'map' | 'grid'
-  const [previewStage, setPreviewStage] = useState(null);
+  const defaultSectionId = currentSectionId || CURRICULUM_SECTIONS[0].id;
+  const [openSectionId, setOpenSectionId] = useState(defaultSectionId);
 
-  const activeSection =
-    CURRICULUM_SECTIONS.find((s) => s.id === selectedSectionId) || CURRICULUM_SECTIONS[0];
+  useEffect(() => {
+    if (openSectionOverride?.id) {
+      setOpenSectionId(openSectionOverride.id);
+    }
+  }, [openSectionOverride]);
 
-  const activeSectionIdx = CURRICULUM_SECTIONS.findIndex((s) => s.id === activeSection.id);
-  const sectionStages = useMemo(
-    () => getStagesBySection(activeSection.id),
-    [activeSection.id]
-  );
-  const activeSectionProgress = computeSectionProgress(sectionStages, stageProgress);
-  const activeSectionUnlocked = sectionStages[0]
-    ? isStageUnlocked(sectionStages[0], stageProgress, stageUnlocks)
-    : true;
-  const activeChapterCompleted =
-    activeSectionProgress.total > 0 && activeSectionProgress.completed >= activeSectionProgress.total;
-
-  const totalPages = Math.max(1, Math.ceil(sectionStages.length / STAGES_PER_PAGE));
-  const safePage = Math.min(page, totalPages - 1);
-  const visibleStages = sectionStages.slice(
-    safePage * STAGES_PER_PAGE,
-    (safePage + 1) * STAGES_PER_PAGE
-  );
-
-  const handleSelectSection = (id) => {
-    setSelectedSectionId(id);
-    setPage(0);
+  const toggleChapter = (sectionId) => {
+    setOpenSectionId((prev) => (prev === sectionId ? null : sectionId));
   };
 
+  const stagesBySection = useMemo(() => {
+    const map = {};
+    for (const sec of CURRICULUM_SECTIONS) {
+      map[sec.id] = getStagesBySection(sec.id);
+    }
+    return map;
+  }, []);
+
   return (
-    <div className="space-y-6">
-      {/* 12 Curriculum Chapters Header + Map / Grid Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-base sm:text-lg font-extrabold">Academy Chapters (1–12)</h2>
-          <p className="text-xs" style={{ color: 'var(--kp-text-muted)' }}>
-            Follow the 12-chapter path or pick any unlocked chapter to practice.
-          </p>
-        </div>
-        <div
-          className="inline-flex items-center gap-1 rounded-xl p-1 border"
-          style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
-          role="group"
-          aria-label="Chapter view layout"
-        >
-          <button
-            type="button"
-            onClick={() => setChapterLayout('map')}
-            aria-pressed={chapterLayout === 'map'}
-            className="min-h-9 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer"
+    <section aria-label="Academy chapters" className="space-y-2.5" data-testid="chapters-accordion">
+      {CURRICULUM_SECTIONS.map((sec, idx) => {
+        const stages = stagesBySection[sec.id] || [];
+        const prog = computeSectionProgress(stages, stageProgress);
+        const sectionUnlocked = stages[0]
+          ? isStageUnlocked(stages[0], stageProgress, stageUnlocks)
+          : true;
+        const isCurrent = sec.id === defaultSectionId;
+        const isDone = prog.total > 0 && prog.completed >= prog.total;
+        const isOpen = openSectionId === sec.id;
+        const tier = resolveStageDifficultyTier({
+          difficulty: sec.difficulty,
+          stageNumber: sec.startStage,
+        });
+        const pathGroups = isOpen ? groupStagesForChapterPath(stages) : [];
+
+        return (
+          <div
+            key={sec.id}
+            data-chapter-id={sec.id}
+            data-chapter-open={isOpen ? 'true' : 'false'}
+            className="rounded-2xl border overflow-hidden transition-colors"
             style={{
-              backgroundColor: chapterLayout === 'map' ? 'var(--kp-bg-elevated)' : 'transparent',
-              color: chapterLayout === 'map' ? 'var(--kp-accent)' : 'var(--kp-text-muted)',
+              backgroundColor: 'var(--kp-bg-elevated)',
+              borderColor: isOpen
+                ? 'var(--kp-accent)'
+                : isCurrent
+                ? 'var(--kp-border-strong)'
+                : 'var(--kp-border)',
+              boxShadow: isOpen ? 'var(--kp-shadow)' : undefined,
             }}
           >
-            <Map className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Chapter Map</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setChapterLayout('grid')}
-            aria-pressed={chapterLayout === 'grid'}
-            className="min-h-9 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer"
-            style={{
-              backgroundColor: chapterLayout === 'grid' ? 'var(--kp-bg-elevated)' : 'transparent',
-              color: chapterLayout === 'grid' ? 'var(--kp-accent)' : 'var(--kp-text-muted)',
-            }}
-          >
-            <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Compact Grid</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 12 Curriculum Sections Selector (Chapter Map or Compact Grid) */}
-      <div
-        className={
-          chapterLayout === 'map'
-            ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5'
-            : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3'
-        }
-      >
-        {CURRICULUM_SECTIONS.map((sec, idx) => {
-          const stages = getStagesBySection(sec.id);
-          const prog = computeSectionProgress(stages, stageProgress);
-          const sectionUnlocked = stages[0]
-            ? isStageUnlocked(stages[0], stageProgress, stageUnlocks)
-            : true;
-          const isSelected = sec.id === activeSection.id;
-          const isCurrent = sec.id === currentSectionId;
-          const isChapterDone = prog.total > 0 && prog.completed >= prog.total;
-          const bannerId = getBannerIdForChapter(idx + 1);
-          const tier = resolveStageDifficultyTier({
-            difficulty: sec.difficulty,
-            stageNumber: sec.startStage,
-          });
-
-          return (
+            {/* Chapter Accordion Header */}
             <button
-              key={sec.id}
               type="button"
-              onClick={() => handleSelectSection(sec.id)}
-              aria-pressed={isSelected}
-              className={`text-left p-3.5 transition-all cursor-pointer space-y-2.5 relative overflow-hidden ${
-                isCurrent || isSelected ? 'kp-glass-hero' : 'kp-glass-panel'
-              } ${sectionUnlocked ? '' : 'opacity-80'}`}
+              onClick={() => toggleChapter(sec.id)}
+              aria-expanded={isOpen}
+              className={`w-full min-h-14 px-4 py-3 text-left flex flex-wrap items-center justify-between gap-3 cursor-pointer ${
+                !sectionUnlocked ? 'opacity-75' : ''
+              }`}
+              style={{
+                backgroundColor: isOpen ? 'var(--kp-bg-subtle)' : 'transparent',
+              }}
             >
-              <BannerStrip bannerId={bannerId} mode="chapter" quiet={!sectionUnlocked} heightClass="h-24">
-                <div className="flex items-center justify-between gap-2 text-[11px] font-bold w-full">
-                  <span
-                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full backdrop-blur-sm border"
-                    style={{
-                      backgroundColor: 'var(--kp-glass-bg-strong)',
-                      borderColor: 'var(--kp-glass-border)',
-                      color: 'var(--kp-accent)',
-                    }}
-                  >
-                    <span
-                      className="w-5 h-5 rounded-full inline-flex items-center justify-center text-[10px] font-extrabold border"
-                      style={{
-                        backgroundColor: isChapterDone
-                          ? 'var(--kp-success)'
-                          : isCurrent
-                          ? 'var(--kp-accent)'
-                          : 'var(--kp-bg-subtle)',
-                        borderColor: 'var(--kp-border)',
-                        color: isChapterDone || isCurrent ? 'var(--kp-accent-contrast)' : 'var(--kp-accent)',
-                      }}
-                    >
-                      {isChapterDone ? <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> : idx + 1}
-                    </span>
-                    <span>{sec.rangeLabel}</span>
-                  </span>
-                  <span
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full backdrop-blur-sm border"
-                    style={{
-                      backgroundColor: 'var(--kp-glass-bg-strong)',
-                      borderColor: 'var(--kp-glass-border)',
-                      color: 'var(--kp-text-soft)',
-                    }}
-                  >
-                    {sectionUnlocked ? (
-                      <Unlock className="w-3 h-3" aria-hidden="true" />
-                    ) : (
-                      <Lock className="w-3 h-3" aria-hidden="true" />
-                    )}
-                    <DifficultyBadge tier={tier} />
-                  </span>
-                </div>
-              </BannerStrip>
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <span
+                  className="w-7 h-7 rounded-full border text-xs font-extrabold inline-flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: isDone
+                      ? 'var(--kp-success)'
+                      : isCurrent
+                      ? 'var(--kp-accent)'
+                      : 'var(--kp-bg-subtle)',
+                    borderColor: isDone
+                      ? 'var(--kp-success)'
+                      : isCurrent
+                      ? 'var(--kp-accent)'
+                      : 'var(--kp-border)',
+                    color:
+                      isDone || isCurrent
+                        ? 'var(--kp-accent-contrast)'
+                        : 'var(--kp-text-muted)',
+                  }}
+                >
+                  {isDone ? (
+                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                  ) : !sectionUnlocked ? (
+                    <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                  ) : (
+                    idx + 1
+                  )}
+                </span>
 
-              <div className="flex items-center justify-between gap-2">
-                <div className="text-sm font-extrabold leading-snug">{sec.title}</div>
-                {isCurrent && (
-                  <span
-                    className="text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0"
-                    style={{ backgroundColor: 'var(--kp-bg-subtle)', color: 'var(--kp-accent)' }}
-                  >
-                    Current
-                  </span>
-                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm sm:text-base font-extrabold truncate">
+                      {sec.title}
+                    </span>
+                    <span className="text-[11px] font-mono-typing" style={{ color: 'var(--kp-text-soft)' }}>
+                      {sec.rangeLabel}
+                    </span>
+                    {isCurrent && (
+                      <span
+                        className="text-[10px] font-extrabold px-2 py-0.5 rounded-full"
+                        style={{
+                          backgroundColor: 'var(--kp-accent)',
+                          color: 'var(--kp-accent-contrast)',
+                        }}
+                      >
+                        Current
+                      </span>
+                    )}
+                    {isDone && (
+                      <span
+                        className="text-[10px] font-extrabold px-2 py-0.5 rounded-full"
+                        style={{
+                          backgroundColor: 'var(--kp-bg-elevated)',
+                          color: 'var(--kp-success)',
+                        }}
+                      >
+                        Done
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs truncate" style={{ color: 'var(--kp-text-muted)' }}>
+                    {sec.description}
+                  </p>
+                </div>
               </div>
 
-              {chapterLayout === 'map' && (
-                <p className="text-xs line-clamp-1" style={{ color: 'var(--kp-text-muted)' }}>
-                  {sec.description}
-                </p>
-              )}
-
-              <div className="space-y-1 pt-1">
-                <div className="flex justify-between text-[11px] font-semibold" style={{ color: 'var(--kp-text-muted)' }}>
-                  <span>
-                    {prog.completed} / {prog.total}
-                  </span>
-                  <span>{prog.pct}%</span>
+              <div className="flex items-center gap-3 shrink-0">
+                <div className="hidden sm:block">
+                  <DifficultyBadge tier={tier} />
                 </div>
-                <progress
-                  className="kp-progress"
-                  value={prog.pct}
-                  max={100}
-                  aria-label={`${sec.title} progress`}
+                <div className="w-24 space-y-1">
+                  <div className="flex justify-between text-[11px] font-bold font-mono-typing" style={{ color: 'var(--kp-text-muted)' }}>
+                    <span>{prog.completed}/{prog.total}</span>
+                    <span>{prog.pct}%</span>
+                  </div>
+                  <progress
+                    className="kp-progress"
+                    value={prog.pct}
+                    max={100}
+                    aria-label={`${sec.title} progress`}
+                  />
+                </div>
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                  style={{ color: 'var(--kp-text-muted)' }}
+                  aria-hidden="true"
                 />
               </div>
             </button>
-          );
-        })}
-      </div>
 
-      {/* Active Section Stages with Pagination */}
-      <div className="space-y-4">
-        {activeChapterCompleted && (
-          <HanaCompanion
-            expression="celebrate"
-            size={96}
-            variant="main"
-            title="Chapter Mastered"
-            badgeText="Complete"
-            message={pickContextualDialogue('chapter_complete', {
-              sectionTitle: activeSection.title,
-              stageNumber: activeSection.startStage,
-            })}
-            framed={false}
-          />
-        )}
-        {!activeSectionUnlocked && (
-          <PipCompanion
-            expression="thinking"
-            size={84}
-            variant="main"
-            title="Pip • Unlock Info"
-            badgeText="Chapter Locked"
-            message={pickContextualDialogue('locked_stage', {
-              previousLabel: `Chapter ${Math.max(1, activeSectionIdx)}`,
-            })}
-          />
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-extrabold">
-              {activeSection.title} ({activeSection.rangeLabel})
-            </h2>
-            <p className="text-xs" style={{ color: 'var(--kp-text-muted)' }}>
-              {activeSection.description}
-            </p>
+            {/* Open Chapter: Vertical Path Grouped by Key Pair (Learn -> Review -> Practice) */}
+            {isOpen && (
+              <div
+                className="p-3 sm:p-4 border-t space-y-4"
+                style={{ borderColor: 'var(--kp-border)' }}
+              >
+                {pathGroups.map((group) => (
+                  <div key={group.id} className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="text-xs font-extrabold uppercase tracking-wider"
+                          style={{ color: 'var(--kp-accent)' }}
+                        >
+                          {group.title}
+                        </span>
+                        {group.rangeLabel && (
+                          <span className="text-[11px] font-mono-typing" style={{ color: 'var(--kp-text-soft)' }}>
+                            {group.rangeLabel}
+                          </span>
+                        )}
+                      </div>
+                      {group.keys?.length > 0 && (
+                        <div className="flex items-center gap-1">
+                          {group.keys.map((k) => (
+                            <kbd
+                              key={k}
+                              className="px-1.5 py-0.5 rounded border text-[10px] font-mono-typing font-bold"
+                              style={{
+                                backgroundColor: 'var(--kp-bg-subtle)',
+                                borderColor: 'var(--kp-border)',
+                                color: 'var(--kp-text)',
+                              }}
+                            >
+                              {k}
+                            </kbd>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div
+                      className="pl-3 sm:pl-4 ml-1.5 border-l-2 space-y-2"
+                      style={{ borderColor: 'var(--kp-border-strong)' }}
+                    >
+                      {group.stages.map((stage) => (
+                        <StagePathRow
+                          key={stage.id}
+                          stage={stage}
+                          progress={stageProgress[stage.id]}
+                          unlocked={isStageUnlocked(stage, stageProgress, stageUnlocks)}
+                          isCurrent={recommendedStageId === stage.id}
+                          onInspect={onInspectStage}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-
-          {totalPages > 1 && (
-            <div className="inline-flex items-center gap-2">
-              <button
-                type="button"
-                disabled={safePage === 0}
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-                className="p-1.5 rounded-lg border disabled:opacity-40 cursor-pointer"
-                style={{ borderColor: 'var(--kp-border)', backgroundColor: 'var(--kp-bg-elevated)' }}
-                aria-label="Previous stages page"
-              >
-                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-              </button>
-              <span className="text-xs font-bold" style={{ color: 'var(--kp-text-muted)' }}>
-                Page {safePage + 1} / {totalPages}
-              </span>
-              <button
-                type="button"
-                disabled={safePage >= totalPages - 1}
-                onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-                className="p-1.5 rounded-lg border disabled:opacity-40 cursor-pointer"
-                style={{ borderColor: 'var(--kp-border)', backgroundColor: 'var(--kp-bg-elevated)' }}
-                aria-label="Next stages page"
-              >
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-          )}
-        </div>
-
-        <motion.div
-          key={`${activeSection.id}_${safePage}`}
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
-        >
-          {visibleStages.map((stage) => (
-            <AcademyStageCard
-              key={stage.id}
-              stage={stage}
-              progress={stageProgress[stage.id]}
-              unlocked={isStageUnlocked(stage, stageProgress, stageUnlocks)}
-              isRecommended={recommendedStageId === stage.id}
-              onOpen={onOpenStage}
-              onPreview={setPreviewStage}
-            />
-          ))}
-        </motion.div>
-      </div>
-
-      <StagePreviewModal
-        stage={previewStage}
-        progress={previewStage ? stageProgress[previewStage.id] : null}
-        isOpen={Boolean(previewStage)}
-        onClose={() => setPreviewStage(null)}
-        onStart={(stageId) => {
-          setPreviewStage(null);
-          onOpenStage(stageId);
-        }}
-      />
-    </div>
+        );
+      })}
+    </section>
   );
 }

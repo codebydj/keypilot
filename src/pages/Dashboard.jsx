@@ -194,53 +194,34 @@ export function Dashboard() {
 
   return (
     <div className="kp-density-stack">
-      {/* 1. Welcome / Continue Learning */}
-      <DashboardHero
-        hasProgress={hasProgress}
-        hanaExpression={hanaExpression}
-        hanaMessage={hanaMessage}
-        reminderText={practiceReminder}
-        artworkLevel={settings?.artworkLevel || 'full'}
-        levelInfo={levelInfo}
-        continueTarget={continueTarget}
-        onContinue={() => navigate(continueTarget.to)}
-      />
+      {/* 1. Continue (Welcome + Next Lesson, one primary Continue CTA) */}
+      <div className="space-y-4" data-dash-section="continue">
+        <DashboardHero
+          hasProgress={hasProgress}
+          hanaExpression={hanaExpression}
+          hanaMessage={hanaMessage}
+          reminderText={practiceReminder}
+          artworkLevel={settings?.artworkLevel || 'full'}
+          levelInfo={levelInfo}
+          continueTarget={continueTarget}
+          onContinue={() => navigate(continueTarget.to)}
+        />
 
-      {/* 2. Your Next Lesson (Most Important Section) */}
-      <LearningPriorityCard
-        hasProgress={hasProgress}
-        stage={activeStage}
-        completedStages={completedStages}
-        totalStages={ALL_STAGES.length}
-        motivationTip={motivationTip}
-        recommendationReason={masteryRec.reason}
-        secondaryAction={masteryRec.secondaryAction}
-        onStartStage={() =>
-          navigate(activeStage ? `/academy/${activeStage.id}` : '/lessons')
-        }
-        onSecondaryAction={(act) => navigate(act.to, { state: act.state })}
-        onBrowseLessons={() => navigate('/lessons')}
-      />
+        <LearningPriorityCard
+          hasProgress={hasProgress}
+          stage={activeStage}
+          completedStages={completedStages}
+          totalStages={ALL_STAGES.length}
+          motivationTip={motivationTip}
+          recommendationReason={masteryRec.reason}
+          secondaryAction={masteryRec.secondaryAction}
+          onSecondaryAction={(act) => navigate(act.to, { state: act.state })}
+          onBrowseLessons={() => navigate('/lessons')}
+        />
+      </div>
 
-      {/* 3. Typing Games */}
-      <GamesSpotlight
-        gameHistory={gameHistory}
-        onPlayGame={(gameId) => navigate('/games', { state: { autoGameId: gameId } })}
-        onViewAllGames={() => navigate('/games')}
-      />
-
-      {/* 4. Performance Statistics */}
-      <DashboardStats summary={summary} />
-
-      {/* 4B. Animal Speed Rank */}
-      <AnimalRankCard
-        status={animalRankStatus?.current}
-        historyState={animalRankState}
-        variant={settings?.animalRankDisplay || 'detailed'}
-      />
-
-      {/* 5. Daily Missions & Achievements */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      {/* 2. Daily Missions & Achievements */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch" data-dash-section="missions">
         <div className="lg:col-span-7">
           <DashboardMissions
             missions={dailyMissions}
@@ -256,24 +237,46 @@ export function Dashboard() {
         </div>
       </div>
 
-      {/* Break Reminder & Sunday Weekly Review */}
+      {/* 3. 4 Stats */}
+      <div data-dash-section="stats">
+        <DashboardStats summary={summary} />
+      </div>
+
+      {/* 4. Rank */}
+      <div data-dash-section="rank">
+        <AnimalRankCard
+          status={animalRankStatus?.current}
+          historyState={animalRankState}
+          variant={settings?.animalRankDisplay || 'detailed'}
+        />
+      </div>
+
+      {/* 5. Games */}
+      <div data-dash-section="games">
+        <GamesSpotlight
+          gameHistory={gameHistory}
+          onPlayGame={(gameId) => navigate('/games', { state: { autoGameId: gameId } })}
+          onViewAllGames={() => navigate('/games')}
+        />
+      </div>
+
+      {/* 6. Activity */}
+      <div data-dash-section="activity">
+        <ActivityCalendar streaks={streaks} compact />
+      </div>
+
+      {/* 7. Recent Sessions */}
+      <div data-dash-section="recent-sessions">
+        <RecentSessionsCard
+          sessions={sessions}
+          onStartPractice={() => navigate('/quick-test')}
+        />
+      </div>
+
+      {/* Conditional Reminders & Optional Shortcuts */}
       <BreakReminderBanner />
       {weeklyReview.isSunday && <WeeklyReviewCard review={weeklyReview} />}
 
-      {/* 6. Activity Calendar & Recent Sessions (Balanced 2-Column) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <div className="lg:col-span-6">
-          <ActivityCalendar streaks={streaks} compact />
-        </div>
-        <div className="lg:col-span-6">
-          <RecentSessionsCard
-            sessions={sessions}
-            onStartPractice={() => navigate('/quick-test')}
-          />
-        </div>
-      </div>
-
-      {/* 7. Optional Practice Shortcuts */}
       <Card as="section" aria-label="Optional practice shortcuts" className="p-3.5 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-xs font-extrabold uppercase tracking-wider" style={{ color: 'var(--kp-text-soft)' }}>

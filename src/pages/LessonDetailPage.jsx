@@ -383,6 +383,7 @@ export function LessonDetailPage() {
       badgeLabel={`${category?.title || lesson.categoryId} • Lvl ${lesson.level}`}
       timerText={formatDuration(engine.elapsedSeconds)}
       progressPct={progressPct}
+      accuracyPct={engine.liveMetrics.accuracy}
       status={engine.status}
       onExit={() => navigate('/lessons')}
       onPause={engine.pause}
@@ -424,7 +425,9 @@ export function LessonDetailPage() {
         status={engine.status}
         onKeyDown={engine.handleKeyDown}
         onCharacterInput={engine.processCharacter}
+        onSequenceInput={engine.processSequence}
         onBackspaceInput={engine.processBackspace}
+        onEnterInput={engine.processEnter}
         onResume={engine.resume}
       />
     </PracticeLayout>

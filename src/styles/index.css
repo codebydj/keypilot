@@ -727,6 +727,8 @@ dialog.kp-modal::backdrop {
   border-left: 2.5px solid var(--kp-accent);
   margin-left: -1px;
   padding-left: 1px;
+  border-radius: 3px;
+  background-color: color-mix(in srgb, var(--kp-accent) 16%, transparent);
 }
 
 .kp-caret-smooth {
@@ -1133,5 +1135,12 @@ dialog.kp-modal::backdrop {
   .kp-char-hover:hover {
     animation: none !important;
     transform: none !important;
+  }
+}
+
+/* Keep mobile practice screen free of overlay reward popups */
+@media (max-width: 767px) {
+  :root[data-practice-active="true"] .kp-reward-toast-region {
+    display: none !important;
   }
 }

@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { NAV_ITEMS, useApp } from '../../context/AppContext';
 import { hasSeenQuickTestIntro, markQuickTestIntroSeen } from '../../utils/storage';
-import { ThemeSwitcher } from '../common/ThemeSwitcher';
 import { KeyPilotLogo } from '../brand/KeyPilotLogo';
 import { ThemeBackdrop } from '../art/ThemeBackdrop';
 import { CommandPaletteModal } from '../common/CommandPaletteModal';
@@ -144,9 +143,6 @@ export function Layout({ children }) {
                 <SidebarNavList touchFriendly includeDrawerExtras onNavigate={() => setMobileOpen(false)} />
               </nav>
             </div>
-            <div className="pt-4 border-t" style={{ borderColor: 'var(--kp-border)' }}>
-              <ThemeSwitcher />
-            </div>
           </Drawer>
         )}
 
@@ -161,7 +157,7 @@ export function Layout({ children }) {
           style={
             hideAppChrome
               ? undefined
-              : { paddingTop: 'var(--kp-main-py)', paddingBottom: 'var(--kp-main-py)' }
+              : { paddingTop: 'var(--kp-main-py)' }
           }
         >
           {!hideAppChrome && !isTypingFocusRoute && <BackupReminderBanner />}

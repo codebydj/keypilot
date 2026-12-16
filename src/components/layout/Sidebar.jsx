@@ -23,7 +23,6 @@ import {
   TOP_NAV_ITEMS,
 } from '../../data/navigation';
 import { useApp } from '../../context/AppContext';
-import { ThemeSwitcher } from '../common/ThemeSwitcher';
 import { KeyPilotLogo } from '../brand/KeyPilotLogo';
 
 export const NAV_ICONS = {
@@ -128,7 +127,7 @@ export function Sidebar() {
   return (
     <aside
       aria-label="Sidebar"
-      className={`hidden lg:flex lg:flex-col lg:shrink-0 border-r backdrop-blur-md sticky top-0 h-dvh relative z-20 transition-[width] duration-200 ${
+      className={`hidden lg:flex lg:flex-col lg:shrink-0 border-r backdrop-blur-md lg:sticky lg:top-0 lg:h-dvh z-20 transition-[width] duration-200 ${
         collapsed ? 'lg:w-[72px]' : 'lg:w-[232px]'
       }`}
       style={{
@@ -185,15 +184,6 @@ export function Sidebar() {
       <nav aria-label="Primary" className="flex-1 overflow-y-auto px-2.5 py-2">
         <SidebarNavList collapsed={collapsed} />
       </nav>
-
-      {!collapsed && (
-        <div
-          className="border-t px-3.5 py-3 shrink-0"
-          style={{ borderColor: 'var(--kp-border)' }}
-        >
-          <ThemeSwitcher compact />
-        </div>
-      )}
     </aside>
   );
 }

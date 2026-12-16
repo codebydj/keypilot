@@ -4,6 +4,7 @@ import { PASSAGES } from '../data/passages.js';
 import { MIN_KEY_SAMPLE_SIZE } from '../data/adaptive/difficultyRules.js';
 import { getLocalDateKey } from '../data/missions/dailyMissions.js';
 import { analyzeKeyboardStats, formatBigramDisplay } from './adaptiveEngine.js';
+import { getLearnedKeysSet } from './masteryRecommendations.js';
 
 function hashDateKey(dateKey = '') {
   let h = 2166136261;
@@ -93,7 +94,7 @@ export function computeContinueTarget({
     };
   }
 
-  // 4. All 600 stages finished -> check Classic Lessons fallback
+  // 4. All 684 stages finished -> check Classic Lessons fallback
   const fallbackLesson = ALL_LESSONS.find(
     (l) => !lessonsProgress[l.id]?.completed && isLessonUnlocked(l, lessonsProgress)
   );
@@ -179,12 +180,18 @@ export function buildTodaysPlan({
     },
   };
 
-  // Step 2: Adaptive Weak-Key / Slow-Bigram Drill
+  // Step 2: Adaptive Weak-Key / Slow-Bigram Drill (strictly restricted to learned keys)
+  const learnedKeysSet = getLearnedKeysSet({
+    stages: ALL_STAGES,
+    stageProgress,
+    stageUnlocks,
+  });
   const analysis = analyzeKeyboardStats(
     keyboardStats,
     adaptiveProgress,
     MIN_KEY_SAMPLE_SIZE,
-    timingStats
+    timingStats,
+    { allowedKeys: learnedKeysSet }
   );
 
   let drillPayload;
@@ -221,7 +228,19 @@ export function buildTodaysPlan({
       initialAccuracy: analysis.lowestAccuracyKeys[0].accuracy,
     };
   } else {
-    const starter = STARTER_DRILL_SETS[seed % STARTER_DRILL_SETS.length];
+    const eligibleStarters = STARTER_DRILL_SETS.filter(
+      (set) => !learnedKeysSet || set.keys.every((k) => learnedKeysSet.has(k))
+    );
+    const learnedFallbackKeys = learnedKeysSet
+      ? Array.from(learnedKeysSet).filter((k) => k !== ' ').slice(0, 4)
+      : ['f', 'j', 'd', 'k'];
+    const starter =
+      eligibleStarters.length > 0
+        ? eligibleStarters[seed % eligibleStarters.length]
+        : {
+            keys: learnedFallbackKeys.length >= 2 ? learnedFallbackKeys : ['f', 'j'],
+            title: 'Learned Keys Calibration',
+          };
     step2Title = `Finger Calibration: ${starter.keys.map((k) => k.toUpperCase()).join(' ')}`;
     step2Subtitle = `${starter.title} • Focus accuracy`;
     drillPayload = {

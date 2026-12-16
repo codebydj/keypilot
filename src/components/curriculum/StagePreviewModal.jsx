@@ -1,13 +1,26 @@
-import { Play, Star, Target, Gauge, Award } from 'lucide-react';
+import { Play, Star, Target, Gauge, Award, Lock } from 'lucide-react';
 import { Modal, Badge } from '../ui';
-import { resolveStageDifficultyTier, getStageXpReward } from '../../utils/lessonPresentation';
+import {
+  describeStageUnlock,
+  formatStageKeysPreview,
+  getStageXpReward,
+  resolveStageDifficultyTier,
+} from '../../utils/lessonPresentation';
 import { DifficultyBadge } from './DifficultyBadge';
 
-export function StagePreviewModal({ stage, progress, isOpen, onClose, onStart }) {
+export function StagePreviewModal({
+  stage,
+  progress,
+  unlocked = true,
+  isOpen,
+  onClose,
+  onStart,
+}) {
   if (!stage) return null;
   const difficultyTier = resolveStageDifficultyTier(stage);
   const xpReward = getStageXpReward(stage);
-  const targetKeys = Array.isArray(stage.targetKeys) ? stage.targetKeys : [];
+  const targetKeys = formatStageKeysPreview(stage, 10);
+  const unlockText = describeStageUnlock(stage);
 
   return (
     <Modal
@@ -20,15 +33,32 @@ export function StagePreviewModal({ stage, progress, isOpen, onClose, onStart })
           <span className="text-xs font-bold" style={{ color: 'var(--kp-text-muted)' }}>
             {stage.sectionTitle}
           </span>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <DifficultyBadge tier={difficultyTier} />
             <Badge color="var(--kp-accent)">+{xpReward} XP</Badge>
+            {progress?.completed && progress?.legacyCompleted && !progress?.masteredInV2 && (
+              <Badge color="var(--kp-text-muted)">Updated, replay optional</Badge>
+            )}
           </div>
         </div>
 
         <p className="text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--kp-text)' }}>
           {stage.objective}
         </p>
+
+        {!unlocked && (
+          <div
+            className="rounded-xl border px-3 py-2 flex items-center gap-2 text-xs font-bold"
+            style={{
+              backgroundColor: 'var(--kp-bg-subtle)',
+              borderColor: 'var(--kp-border-strong)',
+              color: 'var(--kp-text-muted)',
+            }}
+          >
+            <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Locked — {unlockText}</span>
+          </div>
+        )}
 
         {targetKeys.length > 0 && (
           <div className="space-y-1.5">
@@ -79,9 +109,11 @@ export function StagePreviewModal({ stage, progress, isOpen, onClose, onStart })
           <div className="rounded-xl border p-2.5 text-center" style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}>
             <div className="text-[10px] font-bold uppercase flex items-center justify-center gap-1" style={{ color: 'var(--kp-text-soft)' }}>
               <Gauge className="w-3 h-3" aria-hidden="true" />
-              Target
+              Speed Goal
             </div>
-            <div className="text-sm font-extrabold mt-0.5">{stage.recommendedWpm} WPM</div>
+            <div className="text-sm font-extrabold mt-0.5">
+              {stage.recommendedWpm > 0 ? `${stage.recommendedWpm} WPM` : 'Accuracy'}
+            </div>
           </div>
           <div className="rounded-xl border p-2.5 text-center" style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}>
             <div className="text-[10px] font-bold uppercase flex items-center justify-center gap-1" style={{ color: 'var(--kp-text-soft)' }}>
@@ -113,12 +145,24 @@ export function StagePreviewModal({ stage, progress, isOpen, onClose, onStart })
           </button>
           <button
             type="button"
-            onClick={() => onStart(stage.id)}
-            className="min-h-11 inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-extrabold cursor-pointer"
+            disabled={!unlocked}
+            onClick={() => unlocked && onStart(stage.id)}
+            className={`min-h-11 inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-extrabold ${
+              unlocked ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'
+            }`}
             style={{ backgroundColor: 'var(--kp-accent)', color: 'var(--kp-accent-contrast)' }}
           >
-            <Play className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{progress?.completed ? 'Replay Stage' : 'Start Stage'}</span>
+            {unlocked ? (
+              <>
+                <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{progress?.completed ? 'Replay Stage' : 'Start Stage'}</span>
+              </>
+            ) : (
+              <>
+                <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{unlockText}</span>
+              </>
+            )}
           </button>
         </div>
       </div>

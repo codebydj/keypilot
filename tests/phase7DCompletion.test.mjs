@@ -59,7 +59,8 @@ describe('Phase 7D Completion (v0.7.5)', () => {
     assert.equal(ALL_STAGES[599].id, 'stage-600');
     assert.equal(ALL_STAGES[600].id, 'stage-601');
     assert.equal(ALL_STAGES[683].id, 'stage-684');
-    assert.equal(ALL_STAGES[599].sectionId, 'speed-accuracy-mastery');
+    assert.equal(ALL_STAGES[599].sectionId, 'advanced-paragraphs');
+    assert.equal(ALL_STAGES[600].sectionId, 'speed-accuracy-mastery');
     assert.equal(ALL_STAGES[683].sectionId, 'speed-accuracy-mastery');
 
     const ids = new Set();
@@ -68,7 +69,9 @@ describe('Phase 7D Completion (v0.7.5)', () => {
       assert.equal(stage.stageNumber, i + 1);
       assert.equal(ids.has(stage.id), false, `Duplicate stage id: ${stage.id}`);
       ids.add(stage.id);
-      assert.ok(typeof stage.exerciseText === 'string' && stage.exerciseText.trim().length >= 15, `Invalid text on ${stage.id}`);
+      if (!stage.isInfoStage) {
+        assert.ok(typeof stage.exerciseText === 'string' && stage.exerciseText.trim().length >= 15, `Invalid text on ${stage.id}`);
+      }
       assert.ok(stage.title && stage.objective && stage.sectionTitle);
       if (i > 0) {
         assert.equal(stage.unlockRequirement, ALL_STAGES[i - 1].id);
@@ -129,10 +132,11 @@ describe('Phase 7D Completion (v0.7.5)', () => {
 
   it('upgrades TypingArea spacing, 3-line practice framing, and page Skeleton loaders', () => {
     const typingSrc = fs.readFileSync('src/components/typing/TypingArea.jsx', 'utf8');
+    const layoutHelperSrc = fs.readFileSync('src/utils/typingLayout.js', 'utf8');
     assert.ok(typingSrc.includes('data-typing-layout'));
     assert.ok(typingSrc.includes('lineHeight: 1.65'));
-    assert.ok(typingSrc.includes('calc(1.65em * 3 + 0.75rem)'));
-    assert.ok(typingSrc.includes('clamp(18px, 4.3vw'));
+    assert.ok(typingSrc.includes('overflow-hidden') && typingSrc.includes('translateY('));
+    assert.ok(layoutHelperSrc.includes('clamp(24px,'));
 
     const skeletonSrc = fs.readFileSync('src/components/ui/Skeleton.jsx', 'utf8');
     const fallbackSrc = fs.readFileSync('src/components/art/RouteFallback.jsx', 'utf8');
@@ -166,14 +170,18 @@ describe('Phase 7D Completion (v0.7.5)', () => {
     assert.equal(fallbackRec.focusKind, 'starter-fallback');
     assert.equal(fallbackRec.stage.id, 'stage-001');
 
-    // 2. Weak key detected (>= 10 samples, < 85% accuracy)
+    // 2. Weak key detected among learned keys (>= 10 samples, < 85% accuracy); untaught 'o'/'r' ignored
     const weakRec = computeMasteryRecommendation({
       stages: ALL_STAGES,
       stageProgress: { 'stage-001': { completed: true } },
       sessions: [{ id: 's1', type: 'stage', stageId: 'stage-001', wpm: 35, accuracy: 86, timestamp: '2026-12-16T08:00:00Z' }],
-      keyboardStats: { q: { total: 15, correct: 10, incorrect: 5, lastPracticedAt: '2026-12-16T08:00:00Z' } },
+      keyboardStats: {
+        f: { total: 15, correct: 10, incorrect: 5, lastPracticedAt: '2026-12-16T08:00:00Z' },
+        r: { total: 20, correct: 5, incorrect: 15, lastPracticedAt: '2026-12-16T08:00:00Z' },
+      },
     });
     assert.equal(weakRec.focusKind, 'weak-keys');
+    assert.equal(weakRec.telemetrySnapshot.weakestKey, 'f');
     assert.equal(weakRec.stage.id, 'stage-002');
     assert.ok(weakRec.secondaryAction?.to === '/weak-keys');
 

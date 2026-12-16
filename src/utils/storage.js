@@ -85,7 +85,8 @@ export const DEFAULT_SETTINGS = {
   stopOnError: false,
   caretStyle: 'underline', // 'underline' | 'block' | 'line'
   smoothCaret: true,
-  typingTextSize: 26, // px (18..36)
+  typingSize: 'M', // 'S' | 'M' | 'L'
+  typingTextSize: 26, // px (18..36) legacy sync
   blindMode: false,
   breakReminderEnabled: false,
   breakReminderMinutes: 20,
@@ -317,6 +318,18 @@ export function getSettings() {
   merged.targetWpm = Math.max(10, Math.min(200, Number(merged.targetWpm) || 45));
   merged.targetAccuracy = Math.max(50, Math.min(100, Number(merged.targetAccuracy) || 95));
   merged.typingTextSize = Math.max(18, Math.min(36, Number(merged.typingTextSize) || 26));
+  const hasExplicitTypingSize =
+    saved &&
+    typeof saved === 'object' &&
+    !Array.isArray(saved) &&
+    ['S', 'M', 'L'].includes(saved.typingSize);
+  merged.typingSize = hasExplicitTypingSize
+    ? saved.typingSize
+    : merged.typingTextSize <= 22
+      ? 'S'
+      : merged.typingTextSize >= 30
+        ? 'L'
+        : 'M';
   merged.breakReminderMinutes = Math.max(5, Math.min(120, Number(merged.breakReminderMinutes) || 20));
   merged.lastBreakDismissedAt = Number(merged.lastBreakDismissedAt) || 0;
   merged.themeScheduleEnabled = Boolean(merged.themeScheduleEnabled);
@@ -836,36 +849,36 @@ export function saveAdaptiveDrillResult({ targetKeys = [], sessionKeyAttempts = 
 }
 
 const LESSON_TO_STAGE_MAP = {
-  'home-row-1': 'stage-001',
-  'home-row-2': 'stage-002',
-  'home-row-3': 'stage-003',
-  'home-row-4': 'stage-041',
-  'home-row-5': 'stage-050',
-  'home-row-6': 'stage-060',
-  'top-row-1': 'stage-061',
-  'top-row-2': 'stage-062',
-  'top-row-3': 'stage-063',
-  'top-row-4': 'stage-085',
-  'top-row-5': 'stage-095',
-  'top-row-6': 'stage-110',
-  'bottom-row-1': 'stage-111',
-  'bottom-row-2': 'stage-112',
-  'bottom-row-3': 'stage-113',
-  'bottom-row-4': 'stage-135',
-  'bottom-row-5': 'stage-145',
-  'bottom-row-6': 'stage-160',
-  'number-row-1': 'stage-351',
-  'number-row-2': 'stage-352',
-  'number-row-3': 'stage-353',
-  'number-row-4': 'stage-370',
-  'number-row-5': 'stage-380',
-  'number-row-6': 'stage-390',
-  'symbols-1': 'stage-391',
-  'symbols-2': 'stage-392',
-  'symbols-3': 'stage-393',
-  'symbols-4': 'stage-420',
-  'symbols-5': 'stage-435',
-  'symbols-6': 'stage-450',
+  'home-row-1': 'stage-002',
+  'home-row-2': 'stage-005',
+  'home-row-3': 'stage-009',
+  'home-row-4': 'stage-014',
+  'home-row-5': 'stage-019',
+  'home-row-6': 'stage-023',
+  'top-row-1': 'stage-024',
+  'top-row-2': 'stage-027',
+  'top-row-3': 'stage-034',
+  'top-row-4': 'stage-037',
+  'top-row-5': 'stage-040',
+  'top-row-6': 'stage-046',
+  'bottom-row-1': 'stage-047',
+  'bottom-row-2': 'stage-050',
+  'bottom-row-3': 'stage-053',
+  'bottom-row-4': 'stage-059',
+  'bottom-row-5': 'stage-064',
+  'bottom-row-6': 'stage-067',
+  'number-row-1': 'stage-251',
+  'number-row-2': 'stage-254',
+  'number-row-3': 'stage-257',
+  'number-row-4': 'stage-260',
+  'number-row-5': 'stage-263',
+  'number-row-6': 'stage-290',
+  'symbols-1': 'stage-291',
+  'symbols-2': 'stage-294',
+  'symbols-3': 'stage-297',
+  'symbols-4': 'stage-315',
+  'symbols-5': 'stage-330',
+  'symbols-6': 'stage-340',
 };
 
 export function getStageProgress() {
