@@ -9,6 +9,7 @@ export function SpeedProfilePanel({
   keyboardStats = {},
   timingStats = {},
   onDrillSlowBigrams,
+  onDrillTrigrams,
   onDrillKey,
   defaultHeatmapType = 'speed',
 }) {
@@ -18,6 +19,8 @@ export function SpeedProfilePanel({
   const slowestKeys = analysis?.slowestKeys || [];
   const slowestBigrams = analysis?.slowestBigrams || [];
   const slowBigrams = analysis?.slowBigrams || [];
+  const slowestTrigrams = analysis?.slowestTrigrams || [];
+  const difficultTrigrams = analysis?.difficultTrigrams || [];
   const baselineKeyMs = analysis?.baselineKeyLatencyMs || 180;
 
   const handleSelectKey = (keyObj, stat, timingStat) => {
@@ -271,6 +274,59 @@ export function SpeedProfilePanel({
           )}
         </Card>
       </div>
+
+      {/* Difficult Trigrams */}
+      <Card className="p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-bold flex items-center gap-2">
+            <Zap className="w-4 h-4" style={{ color: 'var(--kp-warn)' }} aria-hidden="true" />
+            Difficult 3-Key Clusters (Trigrams, min. 10 attempts)
+          </h3>
+          {onDrillTrigrams && (difficultTrigrams.length > 0 || slowestTrigrams.length > 0) && (
+            <button
+              type="button"
+              onClick={() =>
+                onDrillTrigrams(
+                  (difficultTrigrams.length > 0 ? difficultTrigrams : slowestTrigrams)
+                    .slice(0, 4)
+                    .map((t) => t.trigram)
+                )
+              }
+              className="min-h-10 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer"
+              style={{
+                backgroundColor: 'var(--kp-accent)',
+                color: 'var(--kp-accent-contrast)',
+              }}
+            >
+              Drill Trigrams
+            </button>
+          )}
+        </div>
+
+        {slowestTrigrams.length === 0 ? (
+          <p className="text-xs py-2" style={{ color: 'var(--kp-text-muted)' }}>
+            Keep typing lessons or passages to collect 10+ samples per 3-key sequence.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            {slowestTrigrams.slice(0, 6).map((tg) => (
+              <div
+                key={tg.trigram}
+                className="rounded-xl border px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
+              >
+                <span className="font-mono-typing font-extrabold" style={{ color: 'var(--kp-accent)' }}>
+                  {tg.display}
+                </span>
+                <div className="text-right text-[11px]" style={{ color: 'var(--kp-text-muted)' }}>
+                  <div>{tg.errorRate}% err • {tg.avgLatencyMs} ms</div>
+                  <div style={{ color: 'var(--kp-text-soft)' }}>{tg.attempts} tries</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
     </section>
   );
 }

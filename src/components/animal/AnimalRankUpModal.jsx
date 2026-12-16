@@ -46,6 +46,7 @@ export function AnimalRankUpModal({
             expression="celebrate"
             size={124}
             variant="main"
+            animate="celebrate"
             decorative
             framed={false}
           />

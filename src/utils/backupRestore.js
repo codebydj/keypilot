@@ -13,6 +13,7 @@ import {
 } from './storage.js';
 import { idbStore, IDB_COLLECTIONS } from './idbStore.js';
 import { mergeTimingStatsObjects } from './timingMetrics.js';
+import { mergeRevisionScheduleObjects } from './revisionScheduler.js';
 import { calculateLevelInfo } from './gamification/levelCalculator.js';
 import { getLocalDateKey } from '../data/missions/dailyMissions.js';
 
@@ -486,12 +487,33 @@ export function mergeBackupSnapshots(currentSnapshot = {}, incomingSnapshot = {}
             bestAccuracy: Math.max(sa.bestAccuracy || 0, sb.bestAccuracy || 0),
             bestScore: Math.max(sa.bestScore || 0, sb.bestScore || 0),
             stars: Math.max(sa.stars || 0, sb.stars || 0),
+            ...(sa.masteredInV2 || sb.masteredInV2 ? { masteredInV2: true } : {}),
+            ...(sa.legacyCompleted || sb.legacyCompleted ? { legacyCompleted: true } : {}),
             completedAt: newerA ? sa.completedAt : sb.completedAt,
             ...(sa.migratedFromLesson || sb.migratedFromLesson
               ? { migratedFromLesson: sa.migratedFromLesson || sb.migratedFromLesson }
               : {}),
           };
         });
+        break;
+      }
+
+      case KEYS.CURRICULUM_META: {
+        const ma = asObj(a);
+        const mb = asObj(b);
+        const preserved = Array.from(
+          new Set([
+            ...(Array.isArray(ma.legacyStagesPreserved) ? ma.legacyStagesPreserved : []),
+            ...(Array.isArray(mb.legacyStagesPreserved) ? mb.legacyStagesPreserved : []),
+          ])
+        );
+        mergedData[key] = {
+          schemaVersion: 1,
+          curriculumVersion: Math.max(Number(ma.curriculumVersion) || 1, Number(mb.curriculumVersion) || 1),
+          migratedAt: ma.migratedAt || mb.migratedAt || null,
+          legacyCompletedCount: Math.max(Number(ma.legacyCompletedCount) || 0, Number(mb.legacyCompletedCount) || 0, preserved.length),
+          legacyStagesPreserved: preserved,
+        };
         break;
       }
 
@@ -565,6 +587,11 @@ export function mergeBackupSnapshots(currentSnapshot = {}, incomingSnapshot = {}
         break;
       }
 
+      case KEYS.REVISION_SCHEDULE: {
+        mergedData[key] = mergeRevisionScheduleObjects(a, b);
+        break;
+      }
+
       case KEYS.MISTAKE_HISTORY: {
         mergedData[key] = dedupeByKey(
           [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])],
@@ -581,6 +608,31 @@ export function mergeBackupSnapshots(currentSnapshot = {}, incomingSnapshot = {}
         break;
       }
 
+      case KEYS.GAME_PROGRESS: {
+        const ga = asObj(a);
+        const gb = asObj(b);
+        const unlockedChallenges = mergeProgressDict(ga.unlockedChallenges, gb.unlockedChallenges, (ua, ub) => ({
+          winsCount: Math.max(Number(ua?.winsCount) || 0, Number(ub?.winsCount) || 0),
+          masterUnlocked: Boolean(ua?.masterUnlocked || ub?.masterUnlocked),
+        }));
+        const weeklyGoals = mergeProgressDict(ga.weeklyGoals, gb.weeklyGoals, (wa, wb) => ({
+          claimed: Boolean(wa?.claimed || wb?.claimed),
+          claimedAt: wa?.claimedAt || wb?.claimedAt || null,
+        }));
+        const dailyCompletedDates = mergeProgressDict(ga.dailyCompletedDates, gb.dailyCompletedDates, (da, db) =>
+          (Number(db?.score) || 0) > (Number(da?.score) || 0) ? safeClone(db) : safeClone(da)
+        );
+        mergedData[key] = {
+          schemaVersion: 1,
+          consecutiveWins: Math.max(Number(ga.consecutiveWins) || 0, Number(gb.consecutiveWins) || 0),
+          bestConsecutiveWins: Math.max(Number(ga.bestConsecutiveWins) || 0, Number(gb.bestConsecutiveWins) || 0),
+          unlockedChallenges,
+          weeklyGoals,
+          dailyCompletedDates,
+        };
+        break;
+      }
+
       case KEYS.LAST_RESULT: {
         const ta = a?.savedAt ? Date.parse(a.savedAt) : 0;
         const tb = b?.savedAt ? Date.parse(b.savedAt) : 0;
@@ -591,12 +643,18 @@ export function mergeBackupSnapshots(currentSnapshot = {}, incomingSnapshot = {}
       case KEYS.INVENTORY: {
         const curEquipped = a?.equippedTitleId;
         const incEquipped = b?.equippedTitleId;
+        const curItem = a?.equippedItemId;
+        const incItem = b?.equippedItemId;
         mergedData[key] = {
           schemaVersion: 1,
           equippedTitleId:
             curEquipped && curEquipped !== 'title-cadet'
               ? curEquipped
               : incEquipped || curEquipped || 'title-cadet',
+          equippedItemId:
+            curItem && curItem !== 'item-wing-badge'
+              ? curItem
+              : incItem || curItem || 'item-wing-badge',
         };
         break;
       }

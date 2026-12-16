@@ -1,6 +1,13 @@
 import { useState, useCallback, useRef, useEffect, startTransition } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { generateAdaptiveDrill, generateBigramDrill, formatBigramDisplay } from '../../utils/adaptiveEngine';
+import {
+  generateAdaptiveDrill,
+  generateBigramDrill,
+  generateTrigramDrill,
+  computeAdaptiveOptionalDifficulty,
+  formatBigramDisplay,
+  formatTrigramDisplay,
+} from '../../utils/adaptiveEngine';
 import { getAdaptiveDifficultyLevel } from '../../data/adaptive/difficultyRules';
 import { normalizeKeyForStats } from '../../utils/keyboardMetrics';
 import { buildResultPayload, predictNewBadgesInMemory } from '../../utils/resultBuilder';
@@ -23,6 +30,8 @@ import { HanaPanelCompact } from '../companion/HanaPanel';
 export function AdaptivePractice({
   targetKeys = [],
   targetBigrams = null,
+  targetTrigrams = null,
+  revisionTargets = null,
   drillTitle,
   initialAccuracy = 75,
   difficultyLevelOverride = null,
@@ -52,12 +61,19 @@ export function AdaptivePractice({
   } = useGamificationContext();
 
   const initialDiff =
-    difficultyLevelOverride || getAdaptiveDifficultyLevel(initialAccuracy).level;
+    difficultyLevelOverride ||
+    computeAdaptiveOptionalDifficulty({
+      accuracy: initialAccuracy,
+      recentWpm: summary?.avgWpm || 0,
+      recentAccuracy: summary?.avgAccuracy || initialAccuracy,
+    }).level;
   const [difficultyLevel] = useState(initialDiff);
   const [drill] = useState(() =>
-    targetBigrams && targetBigrams.length > 0
-      ? generateBigramDrill({ targetBigrams, difficultyLevel: initialDiff, drillTitle })
-      : generateAdaptiveDrill({ targetKeys, difficultyLevel: initialDiff, drillTitle })
+    targetTrigrams && targetTrigrams.length > 0
+      ? generateTrigramDrill({ targetTrigrams, difficultyLevel: initialDiff, drillTitle })
+      : targetBigrams && targetBigrams.length > 0
+        ? generateBigramDrill({ targetBigrams, difficultyLevel: initialDiff, drillTitle })
+        : generateAdaptiveDrill({ targetKeys, difficultyLevel: initialDiff, drillTitle })
   );
 
   const sessionKeyAttemptsRef = useRef({});
@@ -139,6 +155,7 @@ export function AdaptivePractice({
         correctKeystrokes: metrics.correctKeystrokes,
         incorrectKeystrokes: metrics.incorrectKeystrokes,
         totalKeystrokes: metrics.totalKeystrokes,
+        consistencyPct: metrics.consistencyPct ?? null,
         durationSeconds: Math.max(1, Math.round(metrics.elapsedSeconds)),
       };
 
@@ -178,9 +195,11 @@ export function AdaptivePractice({
         badgeLabel: `Level ${difficultyLevel}: ${drill.difficultyInfo.label}`,
         title: drill.title,
         subtitle:
-          targetBigrams && targetBigrams.length
-            ? `Bigrams: ${targetBigrams.map(formatBigramDisplay).join('  ')}`
-            : `Target keys: ${targetKeys.map((k) => k.toUpperCase()).join(' ')}`,
+          targetTrigrams && targetTrigrams.length
+            ? `Trigrams: ${targetTrigrams.map(formatTrigramDisplay).join('  ')}`
+            : targetBigrams && targetBigrams.length
+              ? `Bigrams: ${targetBigrams.map(formatBigramDisplay).join('  ')}`
+              : `Target keys: ${targetKeys.map((k) => k.toUpperCase()).join(' ')}`,
         metrics,
         explicitPassed: true,
         previousWpm: modeBest.bestWpm || null,
@@ -201,6 +220,8 @@ export function AdaptivePractice({
             autoDrill: {
               targetKeys,
               targetBigrams,
+              targetTrigrams,
+              revisionTargets,
               title: drill.title,
               initialAccuracy: metrics.accuracy,
               difficultyLevel: nextDiffInfo.level,
@@ -236,6 +257,9 @@ export function AdaptivePractice({
         const persistWork = () => {
           recordAdaptiveDrill({
             targetKeys,
+            targetBigrams,
+            targetTrigrams,
+            revisionTargets,
             sessionKeyAttempts: attemptsSnapshot,
             wpm: metrics.wpm,
             accuracy: metrics.accuracy,
@@ -246,7 +270,9 @@ export function AdaptivePractice({
               type: 'adaptive',
               id: sessionId,
               sessionId,
-              passed: true,
+              passed: metrics.accuracy >= 60,
+              totalKeystrokes: metrics.totalKeystrokes,
+              durationSeconds: Math.max(1, Math.round(metrics.elapsedSeconds)),
             });
           }
         };

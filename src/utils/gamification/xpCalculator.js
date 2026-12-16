@@ -22,8 +22,14 @@ export function computeActivityXP({
   passed = true,
   stars = 0,
   improved = false,
+  totalKeystrokes = undefined,
+  durationSeconds = undefined,
   awardedSources = {},
 }) {
+  // Invalid / trivial run guard across all activity modes
+  if (totalKeystrokes !== undefined && Number(totalKeystrokes) < 5) return null;
+  if (durationSeconds !== undefined && Number(durationSeconds) < 1) return null;
+
   if (type === 'quick-test') {
     return {
       xpAmount: XP_REWARDS.QUICK_TEST,
@@ -33,6 +39,7 @@ export function computeActivityXP({
   }
 
   if (type === 'lesson') {
+    if (!passed) return null;
     const firstKey = `lesson_first_${id}`;
     if (!awardedSources[firstKey]) {
       return {
@@ -73,18 +80,21 @@ export function computeActivityXP({
   }
 
   if (type === 'adaptive') {
+    if (!passed) return null;
+    const bonus = improved ? 5 : 0;
     return {
-      xpAmount: XP_REWARDS.ADAPTIVE_DRILL,
+      xpAmount: XP_REWARDS.ADAPTIVE_DRILL + bonus,
       sourceKey: `adapt_${id}`,
-      reason: 'Completed Adaptive Weak-Key Drill',
+      reason: bonus ? 'Mastered Weak-Key Revision Drill' : 'Completed Adaptive Weak-Key Drill',
     };
   }
 
   if (type === 'game') {
+    const bonus = passed && improved ? 5 : 0;
     return {
-      xpAmount: XP_REWARDS.GAME_RUN,
+      xpAmount: XP_REWARDS.GAME_RUN + bonus,
       sourceKey: `game_${id}`,
-      reason: 'Completed Typing Game',
+      reason: bonus ? 'Typing Game Personal Best!' : 'Completed Typing Game',
     };
   }
 

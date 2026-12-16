@@ -1,7 +1,7 @@
 import { Award, Crown, Sparkles } from 'lucide-react';
 import { Card, Badge } from '../ui';
 import { AnimalAvatar } from './AnimalAvatar';
-import { getAnimalRankById, MIN_QUALIFYING_SESSIONS } from '../../utils/animalRank';
+import { ANIMAL_RANKS, getAnimalRankById, MIN_QUALIFYING_SESSIONS } from '../../utils/animalRank';
 
 export function AnimalRankCard({
   status,
@@ -178,6 +178,59 @@ export function AnimalRankCard({
               }}
             />
           </div>
+        </div>
+      )}
+
+      {/* Detailed Milestones, Explanation & Rank History */}
+      {isDetailed && (
+        <div className="pt-2 border-t space-y-2.5" style={{ borderColor: 'var(--kp-border)' }}>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]" style={{ color: 'var(--kp-text-soft)' }}>
+            <span>
+              Qualification rule: Best WPM across {MIN_QUALIFYING_SESSIONS}+ valid sessions at 90%+ accuracy.
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5" aria-label="Animal speed rank tiers">
+            {ANIMAL_RANKS.map((tierRank) => {
+              const reached = qualifyingWpm >= tierRank.minWpm || (highestRank && highestRank.tier >= tierRank.tier);
+              const isCur = rank.id === tierRank.id;
+              return (
+                <div
+                  key={tierRank.id}
+                  className={`rounded-xl border px-2 py-1.5 text-center ${reached ? '' : 'opacity-50'}`}
+                  style={{
+                    backgroundColor: isCur ? 'var(--kp-bg-elevated)' : 'var(--kp-bg-subtle)',
+                    borderColor: isCur ? 'var(--kp-accent)' : 'var(--kp-border)',
+                  }}
+                >
+                  <div className="text-[11px] font-extrabold truncate">{tierRank.name}</div>
+                  <div className="text-[10px]" style={{ color: 'var(--kp-text-soft)' }}>
+                    {tierRank.minWpm}{tierRank.maxWpm === Infinity ? '+' : `–${tierRank.maxWpm}`}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {Array.isArray(historyState?.history) && historyState.history.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="font-bold" style={{ color: 'var(--kp-text-soft)' }}>
+                Rank History:
+              </span>
+              {historyState.history.map((h) => {
+                const info = getAnimalRankById(h.rankId);
+                return (
+                  <span
+                    key={`${h.rankId}_${h.achievedAt}`}
+                    className="px-2 py-0.5 rounded-full border font-semibold"
+                    style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
+                  >
+                    {info?.name || h.rankId} ({h.wpm} WPM • {new Date(h.achievedAt).toLocaleDateString()})
+                  </span>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </Card>

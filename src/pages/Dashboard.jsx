@@ -7,6 +7,7 @@ import { useAchievements } from '../hooks/useAchievements';
 import { ALL_STAGES, isStageUnlocked } from '../data/curriculum';
 import { getLocalDateKey } from '../data/missions/dailyMissions';
 import { buildTodaysPlan } from '../utils/todayPlan';
+import { computeMasteryRecommendation } from '../utils/masteryRecommendations';
 import { computeWeeklyReview } from '../utils/features6E4';
 import { resolveDashboardHanaExpression, pickContextualDialogue } from '../data/companion/dialogue';
 import { Card } from '../components/ui';
@@ -37,6 +38,7 @@ export function Dashboard() {
     settings,
     animalRankState,
     animalRankStatus,
+    revisionSchedule,
   } = useApp();
   const {
     levelInfo,
@@ -85,12 +87,32 @@ export function Dashboard() {
     [stageProgress]
   );
 
-  const activeStage = useMemo(() => {
-    const nextIncomplete = ALL_STAGES.find(
-      (s) => !stageProgress[s.id]?.completed && isStageUnlocked(s, stageProgress, stageUnlocks)
-    );
-    return nextIncomplete || ALL_STAGES[0];
-  }, [stageProgress, stageUnlocks]);
+  const masteryRec = useMemo(
+    () =>
+      computeMasteryRecommendation({
+        stages: ALL_STAGES,
+        stageProgress,
+        stageAttempts,
+        stageUnlocks,
+        sessions,
+        keyboardStats,
+        timingStats,
+        adaptiveProgress,
+        revisionSchedule,
+      }),
+    [
+      stageProgress,
+      stageAttempts,
+      stageUnlocks,
+      sessions,
+      keyboardStats,
+      timingStats,
+      adaptiveProgress,
+      revisionSchedule,
+    ]
+  );
+
+  const activeStage = masteryRec.stage || ALL_STAGES[0];
 
   const completedLessonsCount = useMemo(
     () => Object.values(lessonsProgress || {}).filter((l) => l?.completed).length,
@@ -191,9 +213,12 @@ export function Dashboard() {
         completedStages={completedStages}
         totalStages={ALL_STAGES.length}
         motivationTip={motivationTip}
+        recommendationReason={masteryRec.reason}
+        secondaryAction={masteryRec.secondaryAction}
         onStartStage={() =>
           navigate(activeStage ? `/academy/${activeStage.id}` : '/lessons')
         }
+        onSecondaryAction={(act) => navigate(act.to, { state: act.state })}
         onBrowseLessons={() => navigate('/lessons')}
       />
 

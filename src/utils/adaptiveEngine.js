@@ -13,6 +13,81 @@ export function formatBigramDisplay(bigram = '') {
   return `${bigram[0]}→${bigram[1]}`;
 }
 
+export function formatTrigramDisplay(trigram = '') {
+  if (typeof trigram !== 'string' || trigram.length < 3) return trigram;
+  return `${trigram[0]}→${trigram[1]}→${trigram[2]}`;
+}
+
+export function isValidCompletedSession(session) {
+  if (!session || typeof session !== 'object') return false;
+  const dur = Number(session.durationSeconds);
+  const keys = Number(session.totalKeystrokes);
+  const wpm = Number(session.wpm);
+  const acc = Number(session.accuracy);
+  return (
+    Number.isFinite(dur) &&
+    dur > 0 &&
+    Number.isFinite(keys) &&
+    keys >= 5 &&
+    Number.isFinite(wpm) &&
+    wpm >= 0 &&
+    Number.isFinite(acc) &&
+    acc >= 0 &&
+    acc <= 100
+  );
+}
+
+export function computeSessionPerformanceSummary(sessions = []) {
+  const valid = (Array.isArray(sessions) ? sessions : [])
+    .filter(isValidCompletedSession)
+    .sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
+
+  if (valid.length === 0) {
+    return {
+      validCount: 0,
+      recentWpm: 0,
+      recentAccuracy: 0,
+      avgConsistencyPct: null,
+      wpmDelta: 0,
+      accuracyDelta: 0,
+      netWpmAvg: 0,
+    };
+  }
+
+  const recent = valid.slice(0, 5);
+  const prior = valid.slice(5, 10);
+  const avg = (list, pick) =>
+    list.length ? list.reduce((s, r) => s + (Number(pick(r)) || 0), 0) / list.length : 0;
+
+  const recentWpm = Math.round(avg(recent, (s) => s.wpm));
+  const recentAccuracy = Math.round(avg(recent, (s) => s.accuracy) * 10) / 10;
+  const netWpmAvg = Math.round(
+    avg(recent, (s) => Math.max(0, Math.round((Number(s.wpm) || 0) * ((Number(s.accuracy) || 0) / 100))))
+  );
+
+  const consistencySamples = recent
+    .map((s) => Number(s.consistencyPct))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  const avgConsistencyPct = consistencySamples.length
+    ? Math.round(consistencySamples.reduce((s, n) => s + n, 0) / consistencySamples.length)
+    : null;
+
+  const wpmDelta = prior.length ? Math.round(recentWpm - avg(prior, (s) => s.wpm)) : 0;
+  const accuracyDelta = prior.length
+    ? Math.round((recentAccuracy - avg(prior, (s) => s.accuracy)) * 10) / 10
+    : 0;
+
+  return {
+    validCount: valid.length,
+    recentWpm,
+    recentAccuracy,
+    avgConsistencyPct,
+    wpmDelta,
+    accuracyDelta,
+    netWpmAvg,
+  };
+}
+
 export function analyzeKeyboardStats(
   keyboardStats = {},
   adaptiveProgress = {},
@@ -23,6 +98,8 @@ export function analyzeKeyboardStats(
   const timingKeys = timingStats?.keys && typeof timingStats.keys === 'object' ? timingStats.keys : {};
   const timingBigrams =
     timingStats?.bigrams && typeof timingStats.bigrams === 'object' ? timingStats.bigrams : {};
+  const timingTrigrams =
+    timingStats?.trigrams && typeof timingStats.trigrams === 'object' ? timingStats.trigrams : {};
 
   // Baseline latency across qualified keys with >= minSample attempts
   const qualifiedTimingKeys = Object.entries(timingKeys)
@@ -68,6 +145,39 @@ export function analyzeKeyboardStats(
         (avgLatencyMs >= Math.max(250, Math.round(baselineKeyLatencyMs * 1.25)) ||
           p90LatencyMs >= Math.max(420, Math.round(baselineKeyLatencyMs * 1.7)));
 
+      const adaptRec = adaptiveProgress?.[key] || null;
+      const severity =
+        total < minSample
+          ? 'none'
+          : accuracy < 50
+            ? 'critical'
+            : accuracy < 70
+              ? 'high'
+              : accuracy < 85
+                ? 'moderate'
+                : 'none';
+      const severityScore =
+        total < minSample
+          ? 0
+          : Math.round(
+              Math.max(0, 95 - accuracy) * 2 +
+                Math.min(40, incorrect * 1.5) +
+                (isSlowKey ? 15 : 0) +
+                (daysSince !== null && daysSince >= STALE_DAYS_THRESHOLD ? 8 : 0) -
+                (adaptRec && accuracy >= 92 ? 25 : 0)
+            );
+      const recoveryStatus = isMastered
+        ? adaptRec
+          ? 'recovered'
+          : 'mastered'
+        : adaptRec && accuracy >= 90
+          ? 'recovered'
+          : improvement !== null && improvement > 0.5
+            ? 'improving'
+            : accuracy < 85 && total >= minSample
+              ? 'needs-review'
+              : 'steady';
+
       return {
         key,
         total,
@@ -75,6 +185,9 @@ export function analyzeKeyboardStats(
         incorrect,
         accuracy,
         classification,
+        severity,
+        severityScore,
+        recoveryStatus,
         finger,
         lastPracticedAt: stat.lastPracticedAt || null,
         daysSince,
@@ -139,6 +252,47 @@ export function analyzeKeyboardStats(
     .slice(0, 12);
 
   const slowBigrams = slowestBigrams.filter((b) => b.isSlow);
+
+  // Trigram analysis (keeping minSample threshold)
+  const qualifiedTrigramEntries = Object.entries(timingTrigrams)
+    .filter(([, t]) => (t?.attempts || 0) >= minSample)
+    .map(([trigram, t]) => {
+      const errRate = t.attempts > 0 ? Math.round(((t.errors || 0) / t.attempts) * 1000) / 10 : 0;
+      return {
+        trigram,
+        display: formatTrigramDisplay(trigram),
+        attempts: t.attempts,
+        errors: t.errors || 0,
+        errorRate: errRate,
+        avgLatencyMs: t.avgLatencyMs || 0,
+      };
+    });
+
+  const timedTrigrams = qualifiedTrigramEntries.filter((t) => t.avgLatencyMs > 0);
+  const baselineTrigramLatencyMs = timedTrigrams.length
+    ? Math.round(timedTrigrams.reduce((sum, t) => sum + t.avgLatencyMs, 0) / timedTrigrams.length)
+    : 0;
+
+  const slowestTrigrams = qualifiedTrigramEntries
+    .map((t) => {
+      const slowerPct =
+        baselineTrigramLatencyMs > 0 && t.avgLatencyMs > 0
+          ? Math.round(((t.avgLatencyMs - baselineTrigramLatencyMs) / baselineTrigramLatencyMs) * 100)
+          : 0;
+      const isDifficult =
+        t.errorRate >= 12 ||
+        (t.avgLatencyMs > 0 && t.avgLatencyMs >= Math.max(250, Math.round(baselineTrigramLatencyMs * 1.2)));
+      return {
+        ...t,
+        slowerPct,
+        isDifficult,
+      };
+    })
+    .sort((a, b) => b.errorRate * 10 + b.avgLatencyMs - (a.errorRate * 10 + a.avgLatencyMs))
+    .slice(0, 10);
+
+  const difficultTrigrams = slowestTrigrams.filter((t) => t.isDifficult);
+  const recoveredKeys = entries.filter((e) => e.recoveryStatus === 'recovered');
 
   const masteredKeys = entries.filter((e) => e.isMastered);
   const mostIncorrectKeys = [...qualified].sort((a, b) => b.incorrect - a.incorrect).slice(0, 5);
@@ -213,6 +367,17 @@ export function analyzeKeyboardStats(
       });
     }
 
+    if (difficultTrigrams.length > 0) {
+      const topTg = difficultTrigrams[0];
+      recommendations.push({
+        id: 'difficult-trigram',
+        text: `Trigram "${topTg.display}" shows ${topTg.errorRate}% error rate (${topTg.avgLatencyMs || '—'} ms avg). Practice 3-key flow.`,
+        targetTrigrams: difficultTrigrams.slice(0, 4).map((t) => t.trigram),
+        targetKeys: Array.from(new Set(difficultTrigrams.slice(0, 3).flatMap((t) => t.trigram.split('')))),
+        actionType: 'train-trigram',
+      });
+    }
+
     const improved = qualified.find((e) => e.improvement !== null && e.improvement > 1);
     if (improved) {
       recommendations.push({
@@ -242,9 +407,13 @@ export function analyzeKeyboardStats(
     slowestKeys,
     slowestBigrams,
     slowBigrams,
+    slowestTrigrams,
+    difficultTrigrams,
     baselineKeyLatencyMs,
     baselineBigramLatencyMs,
+    baselineTrigramLatencyMs,
     masteredKeys,
+    recoveredKeys,
     mostIncorrectKeys,
     lowestAccuracyKeys,
     staleKeys,
@@ -316,6 +485,67 @@ export function generateBigramDrill({
     title: drillTitle,
     targetKeys: Array.from(new Set(bigrams.flatMap((b) => b.split('')))),
     targetBigrams: bigrams,
+    difficultyLevel,
+    difficultyInfo: getAdaptiveDifficultyLevel(difficultyLevel === 1 ? 65 : difficultyLevel === 3 ? 90 : 80),
+    text: tokens.join(' ').trim(),
+  };
+}
+
+export function computeAdaptiveOptionalDifficulty({
+  accuracy = 85,
+  recentWpm = 0,
+  recentAccuracy = 90,
+  severity = 'moderate',
+} = {}) {
+  const effectiveAcc = Number.isFinite(Number(accuracy)) ? Number(accuracy) : recentAccuracy;
+  if (severity === 'critical' || effectiveAcc < 68 || recentAccuracy < 82) {
+    return getAdaptiveDifficultyLevel(60);
+  }
+  if (severity === 'high' || effectiveAcc < 84 || recentAccuracy < 90) {
+    return getAdaptiveDifficultyLevel(78);
+  }
+  if (effectiveAcc < 94 || recentWpm < 45) {
+    return getAdaptiveDifficultyLevel(90);
+  }
+  return getAdaptiveDifficultyLevel(96);
+}
+
+export function generateTrigramDrill({
+  targetTrigrams = [],
+  drillTitle = 'Difficult Trigram Drill',
+  difficultyLevel = 2,
+}) {
+  const cleanTrigrams = targetTrigrams
+    .filter((t) => typeof t === 'string' && t.length >= 3)
+    .slice(0, 5);
+  const trigrams = cleanTrigrams.length > 0 ? cleanTrigrams : ['the', 'ing', 'and', 'ion'];
+
+  const allBankWords = Array.from(
+    new Set([
+      ...BIGRAM_WORD_BANK,
+      ...Object.values(KEY_WORDS_BANK).flat(),
+    ])
+  );
+
+  const drillParts = [];
+  for (const tg of trigrams) {
+    const matchingWords = allBankWords.filter((w) => w.toLowerCase().includes(tg.toLowerCase()));
+    if (matchingWords.length > 0) {
+      drillParts.push(...matchingWords.slice(0, 3));
+    } else {
+      drillParts.push(tg, `${tg} ${tg}`);
+    }
+  }
+
+  const tokens = [];
+  for (let i = 0; i < Math.max(12, drillParts.length); i++) {
+    tokens.push(drillParts[i % drillParts.length]);
+  }
+
+  return {
+    title: drillTitle,
+    targetKeys: Array.from(new Set(trigrams.flatMap((t) => t.split('')))),
+    targetTrigrams: trigrams,
     difficultyLevel,
     difficultyInfo: getAdaptiveDifficultyLevel(difficultyLevel === 1 ? 65 : difficultyLevel === 3 ? 90 : 80),
     text: tokens.join(' ').trim(),

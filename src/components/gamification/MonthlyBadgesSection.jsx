@@ -5,13 +5,16 @@ import {
   getBadgesForMonth,
   getMonthTheme,
 } from '../../data/achievements/monthlyBadgeDefinitions';
-import { parseMonthKey } from '../../utils/gamification/monthlyBadgeEngine';
+import { getSeasonForMonth, parseMonthKey } from '../../utils/gamification/monthlyBadgeEngine';
 import { RARITY_CONFIG } from '../../data/achievements/badges';
 import { Card, Badge } from '../ui';
 import { MonthlyBadgeEmblem } from './MonthlyBadgeEmblem';
 
+const TIER_FILTERS = ['All', 'Common', 'Rare', 'Epic', 'Legendary', 'Mythic'];
+
 export function MonthlyBadgesSection({ monthlyStatus, monthlyBadgesState }) {
   const [category, setCategory] = useState('All');
+  const [rarityFilter, setRarityFilter] = useState('All');
   const [selectedHistoryKey, setSelectedHistoryKey] = useState(null);
 
   const historyKeys = useMemo(() => {
@@ -24,9 +27,12 @@ export function MonthlyBadgesSection({ monthlyStatus, monthlyBadgesState }) {
 
   const activeBadges = useMemo(() => {
     const list = monthlyStatus?.badges || [];
-    if (category === 'All') return list;
-    return list.filter((b) => b.category === category);
-  }, [monthlyStatus?.badges, category]);
+    return list.filter((b) => {
+      if (category !== 'All' && b.category !== category) return false;
+      if (rarityFilter !== 'All' && b.rarity !== rarityFilter) return false;
+      return true;
+    });
+  }, [monthlyStatus?.badges, category, rarityFilter]);
 
   const viewingHistory = Boolean(selectedHistoryKey);
   const historyMeta = viewingHistory ? parseMonthKey(selectedHistoryKey) : null;
@@ -35,13 +41,19 @@ export function MonthlyBadgesSection({ monthlyStatus, monthlyBadgesState }) {
     ? monthlyBadgesState?.earnedByMonth?.[selectedHistoryKey] || {}
     : {};
   const historyBadges = viewingHistory
-    ? getBadgesForMonth(historyMeta.month).map((b) => ({
-        ...b,
-        unlocked: Boolean(historyEarnedMap[b.id]),
-        unlockedAt: historyEarnedMap[b.id]?.unlockedAt || null,
-        progressPct: historyEarnedMap[b.id] ? 100 : 0,
-        currentValue: historyEarnedMap[b.id] ? b.target : 0,
-      }))
+    ? getBadgesForMonth(historyMeta.month)
+        .map((b) => ({
+          ...b,
+          unlocked: Boolean(historyEarnedMap[b.id]),
+          unlockedAt: historyEarnedMap[b.id]?.unlockedAt || null,
+          progressPct: historyEarnedMap[b.id] ? 100 : 0,
+          currentValue: historyEarnedMap[b.id] ? b.target : 0,
+        }))
+        .filter((b) => {
+          if (category !== 'All' && b.category !== category) return false;
+          if (rarityFilter !== 'All' && b.rarity !== rarityFilter) return false;
+          return true;
+        })
     : [];
 
   const displayBadges = viewingHistory ? historyBadges : activeBadges;
@@ -79,6 +91,16 @@ export function MonthlyBadgesSection({ monthlyStatus, monthlyBadgesState }) {
                   <Sparkles className="w-3 h-3 mr-1" aria-hidden="true" />
                   {earnedCount} / {totalCount} Earned
                 </Badge>
+                <Badge>
+                  {viewingHistory
+                    ? `${getSeasonForMonth(historyMeta.month)} Season`
+                    : `${monthlyStatus?.season || getSeasonForMonth(monthlyStatus?.month)} Season`}
+                </Badge>
+                {typeof monthlyStatus?.lifetimeEarnedCount === 'number' && (
+                  <span className="text-[11px] font-bold" style={{ color: 'var(--kp-text-muted)' }}>
+                    Lifetime: {monthlyStatus.lifetimeEarnedCount} / 120
+                  </span>
+                )}
               </div>
               <p className="text-xs mt-0.5" style={{ color: 'var(--kp-text-muted)' }}>
                 {viewingHistory
@@ -135,9 +157,9 @@ export function MonthlyBadgesSection({ monthlyStatus, monthlyBadgesState }) {
         </div>
       </Card>
 
-      {/* Category Filter */}
-      {!viewingHistory && (
-        <div className="flex flex-wrap gap-1.5">
+      {/* Category & Difficulty Tier Filters */}
+      <div className="space-y-2">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Monthly badge category filter">
           {MONTHLY_CATEGORIES.map((cat) => {
             const active = category === cat;
             return (
@@ -158,7 +180,29 @@ export function MonthlyBadgesSection({ monthlyStatus, monthlyBadgesState }) {
             );
           })}
         </div>
-      )}
+
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Monthly badge rarity filter">
+          {TIER_FILTERS.map((tier) => {
+            const active = rarityFilter === tier;
+            return (
+              <button
+                key={tier}
+                type="button"
+                onClick={() => setRarityFilter(tier)}
+                aria-pressed={active}
+                className="min-h-9 px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer"
+                style={{
+                  backgroundColor: active ? 'var(--kp-bg-elevated)' : 'var(--kp-bg-subtle)',
+                  borderColor: active ? 'var(--kp-accent)' : 'var(--kp-border)',
+                  color: active ? 'var(--kp-accent)' : 'var(--kp-text-muted)',
+                }}
+              >
+                {tier === 'All' ? 'All Tiers' : tier}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       {/* Monthly Badge Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">

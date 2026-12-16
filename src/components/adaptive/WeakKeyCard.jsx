@@ -23,14 +23,38 @@ export function WeakKeyCard({ keyInfo, onPractice }) {
             {keyInfo.key.toUpperCase()}
           </div>
           <div>
-            <div
-              className="text-[11px] font-bold px-2 py-0.5 rounded-full inline-block"
-              style={{
-                backgroundColor: `${keyInfo.classification.color}20`,
-                color: keyInfo.classification.color,
-              }}
-            >
-              {keyInfo.classification.label}
+            <div className="flex flex-wrap items-center gap-1">
+              <div
+                className="text-[11px] font-bold px-2 py-0.5 rounded-full inline-block"
+                style={{
+                  backgroundColor: `${keyInfo.classification.color}20`,
+                  color: keyInfo.classification.color,
+                }}
+              >
+                {keyInfo.classification.label}
+              </div>
+              {keyInfo.recoveryStatus === 'improving' && (
+                <span
+                  className="text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                  style={{
+                    backgroundColor: 'var(--kp-bg-subtle)',
+                    color: 'var(--kp-success)',
+                  }}
+                >
+                  Improving
+                </span>
+              )}
+              {keyInfo.severity === 'critical' && (
+                <span
+                  className="text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                  style={{
+                    backgroundColor: 'var(--kp-bg-subtle)',
+                    color: 'var(--kp-danger)',
+                  }}
+                >
+                  Priority
+                </span>
+              )}
             </div>
             <div className="text-xs mt-0.5" style={{ color: 'var(--kp-text-muted)' }}>
               {keyInfo.finger ? keyInfo.finger.shortLabel : 'Keyboard'}

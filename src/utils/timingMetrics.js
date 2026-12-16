@@ -2,6 +2,7 @@ import { normalizeKeyForStats } from './keyboardMetrics.js';
 
 export const MAX_RESERVOIR_SAMPLES = 25;
 export const MAX_BIGRAMS_STORED = 250;
+export const MAX_TRIGRAMS_STORED = 200;
 export const MAX_VALID_LATENCY_MS = 5000;
 
 export const BRACKET_CHARS = new Set(['(', ')', '[', ']', '{', '}', '<', '>']);
@@ -46,8 +47,20 @@ export function mergeLatencyReservoir(
   return combined.slice(combined.length - maxSamples);
 }
 
-export function capBigramEntries(bigrams = {}, maxCount = MAX_BIGRAMS_STORED) {
-  const entries = Object.entries(bigrams || {}).filter(
+export function computeRhythmConsistency(samples = []) {
+  const valid = (Array.isArray(samples) ? samples : []).filter(
+    (n) => typeof n === 'number' && Number.isFinite(n) && n > 0 && n <= MAX_VALID_LATENCY_MS
+  );
+  if (valid.length < 5) return null;
+  const mean = valid.reduce((sum, n) => sum + n, 0) / valid.length;
+  if (mean <= 0) return null;
+  const variance = valid.reduce((sum, n) => sum + (n - mean) ** 2, 0) / valid.length;
+  const cv = Math.sqrt(variance) / mean;
+  return Math.max(0, Math.min(100, Math.round((1 - Math.min(1, cv * 0.65)) * 100)));
+}
+
+function capSequenceEntries(entriesMap = {}, maxCount = MAX_BIGRAMS_STORED) {
+  const entries = Object.entries(entriesMap || {}).filter(
     ([, stat]) => stat && typeof stat === 'object' && (Number(stat.attempts) || 0) > 0
   );
   if (entries.length <= maxCount) {
@@ -77,11 +90,20 @@ export function capBigramEntries(bigrams = {}, maxCount = MAX_BIGRAMS_STORED) {
   return out;
 }
 
+export function capBigramEntries(bigrams = {}, maxCount = MAX_BIGRAMS_STORED) {
+  return capSequenceEntries(bigrams, maxCount);
+}
+
+export function capTrigramEntries(trigrams = {}, maxCount = MAX_TRIGRAMS_STORED) {
+  return capSequenceEntries(trigrams, maxCount);
+}
+
 export function createEmptyTimingStats() {
   return {
     schemaVersion: 1,
     keys: {},
     bigrams: {},
+    trigrams: {},
     updatedAt: null,
   };
 }
@@ -122,10 +144,25 @@ export function normalizeTimingStatsShape(raw) {
     };
   }
 
+  const rawTrigrams =
+    raw.trigrams && typeof raw.trigrams === 'object' && !Array.isArray(raw.trigrams)
+      ? raw.trigrams
+      : {};
+  const safeTrigrams = {};
+  for (const [tg, v] of Object.entries(rawTrigrams)) {
+    if (!v || typeof v !== 'object') continue;
+    safeTrigrams[tg] = {
+      attempts: Math.max(0, Number(v.attempts) || 0),
+      errors: Math.max(0, Number(v.errors) || 0),
+      avgLatencyMs: Math.max(0, Math.round(Number(v.avgLatencyMs) || 0)),
+    };
+  }
+
   return {
     schemaVersion: 1,
     keys: safeKeys,
     bigrams: capBigramEntries(safeBigrams, MAX_BIGRAMS_STORED),
+    trigrams: capTrigramEntries(safeTrigrams, MAX_TRIGRAMS_STORED),
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : null,
   };
 }
@@ -134,6 +171,8 @@ export function createTimingAccumulator() {
   return {
     keys: {},
     bigrams: {},
+    trigrams: {},
+    sessionLatencies: [],
     symbolAttempts: 0,
     symbolCorrect: 0,
     bracketAttempts: 0,
@@ -144,7 +183,7 @@ export function createTimingAccumulator() {
 
 export function recordTimingSampleInAccumulator(
   acc,
-  { expectedChar, isCorrect, latencyMs = null, prevChar = null, isIndentPos = false }
+  { expectedChar, isCorrect, latencyMs = null, prevChar = null, prevPrevChar = null, isIndentPos = false }
 ) {
   if (!acc || !expectedChar) return;
 
@@ -155,6 +194,10 @@ export function recordTimingSampleInAccumulator(
     latencyMs <= MAX_VALID_LATENCY_MS
       ? Math.round(latencyMs)
       : null;
+
+  if (validLatency !== null && Array.isArray(acc.sessionLatencies) && acc.sessionLatencies.length < 400) {
+    acc.sessionLatencies.push(validLatency);
+  }
 
   // Code metrics accumulation (lightweight, zero allocation when possible)
   if (isSymbolChar(expectedChar)) {
@@ -211,10 +254,34 @@ export function recordTimingSampleInAccumulator(
       bStat.latencyCount += 1;
     }
   }
+
+  const normPrevPrev = prevPrevChar ? normalizeKeyForStats(prevPrevChar) : null;
+  if (
+    normPrevPrev &&
+    normPrev &&
+    normKey &&
+    !/\s/.test(normPrevPrev) &&
+    !/\s/.test(normPrev) &&
+    !/\s/.test(normKey)
+  ) {
+    const tgKey = `${normPrevPrev}${normPrev}${normKey}`;
+    if (!acc.trigrams) acc.trigrams = {};
+    let tStat = acc.trigrams[tgKey];
+    if (!tStat) {
+      tStat = { attempts: 0, errors: 0, latencySum: 0, latencyCount: 0 };
+      acc.trigrams[tgKey] = tStat;
+    }
+    tStat.attempts += 1;
+    if (!isCorrect) tStat.errors += 1;
+    if (validLatency !== null) {
+      tStat.latencySum += validLatency;
+      tStat.latencyCount += 1;
+    }
+  }
 }
 
 export function finalizeSessionTimingSummary(acc) {
-  if (!acc) return { perKey: {}, perBigram: {}, codeMetrics: null };
+  if (!acc) return { perKey: {}, perBigram: {}, perTrigram: {}, consistencyPct: null, codeMetrics: null };
 
   const perKey = {};
   for (const [k, v] of Object.entries(acc.keys || {})) {
@@ -240,6 +307,18 @@ export function finalizeSessionTimingSummary(acc) {
     };
   }
 
+  const perTrigram = {};
+  for (const [tg, v] of Object.entries(acc.trigrams || {})) {
+    perTrigram[tg] = {
+      attempts: v.attempts,
+      errors: v.errors,
+      avgLatencyMs: v.latencyCount > 0 ? Math.round(v.latencySum / v.latencyCount) : 0,
+      timedCount: v.latencyCount,
+    };
+  }
+
+  const consistencyPct = computeRhythmConsistency(acc.sessionLatencies || []);
+
   const codeMetrics = {
     symbolAttempts: acc.symbolAttempts,
     symbolCorrect: acc.symbolCorrect,
@@ -256,7 +335,32 @@ export function finalizeSessionTimingSummary(acc) {
     indentErrors: acc.indentErrors,
   };
 
-  return { perKey, perBigram, codeMetrics };
+  return { perKey, perBigram, perTrigram, consistencyPct, codeMetrics };
+}
+
+function mergeSequenceMapIntoStore(baseMap = {}, incomingMap = {}) {
+  const next = { ...baseMap };
+  for (const [seq, s] of Object.entries(incomingMap || {})) {
+    if (!s || !s.attempts) continue;
+    const prev = next[seq] || { attempts: 0, errors: 0, avgLatencyMs: 0 };
+    const timedNew = s.timedCount ?? (s.avgLatencyMs > 0 ? s.attempts : 0);
+    const prevWeight = prev.avgLatencyMs > 0 ? Math.min(prev.attempts, 120) : 0;
+
+    let nextAvg = prev.avgLatencyMs;
+    if (timedNew > 0 && s.avgLatencyMs > 0) {
+      nextAvg = Math.round(
+        (prev.avgLatencyMs * prevWeight + s.avgLatencyMs * timedNew) /
+          (prevWeight + timedNew)
+      );
+    }
+
+    next[seq] = {
+      attempts: prev.attempts + s.attempts,
+      errors: prev.errors + (s.errors || 0),
+      avgLatencyMs: nextAvg,
+    };
+  }
+  return next;
 }
 
 export function aggregateTimingIntoStore(currentStats, sessionSummary) {
@@ -294,32 +398,14 @@ export function aggregateTimingIntoStore(currentStats, sessionSummary) {
     };
   }
 
-  const nextBigrams = { ...base.bigrams };
-  for (const [bg, s] of Object.entries(sessionSummary.perBigram || {})) {
-    if (!s || !s.attempts) continue;
-    const prev = nextBigrams[bg] || { attempts: 0, errors: 0, avgLatencyMs: 0 };
-    const timedNew = s.timedCount ?? (s.avgLatencyMs > 0 ? s.attempts : 0);
-    const prevWeight = prev.avgLatencyMs > 0 ? Math.min(prev.attempts, 120) : 0;
-
-    let nextAvg = prev.avgLatencyMs;
-    if (timedNew > 0 && s.avgLatencyMs > 0) {
-      nextAvg = Math.round(
-        (prev.avgLatencyMs * prevWeight + s.avgLatencyMs * timedNew) /
-          (prevWeight + timedNew)
-      );
-    }
-
-    nextBigrams[bg] = {
-      attempts: prev.attempts + s.attempts,
-      errors: prev.errors + (s.errors || 0),
-      avgLatencyMs: nextAvg,
-    };
-  }
+  const nextBigrams = mergeSequenceMapIntoStore(base.bigrams, sessionSummary.perBigram);
+  const nextTrigrams = mergeSequenceMapIntoStore(base.trigrams, sessionSummary.perTrigram);
 
   return {
     schemaVersion: 1,
     keys: nextKeys,
     bigrams: capBigramEntries(nextBigrams, MAX_BIGRAMS_STORED),
+    trigrams: capTrigramEntries(nextTrigrams, MAX_TRIGRAMS_STORED),
     updatedAt: new Date().toISOString(),
   };
 }
@@ -354,23 +440,29 @@ export function mergeTimingStatsObjects(rawA, rawB) {
     }
   }
 
-  const mergedBigrams = {};
-  const allBgNames = new Set([...Object.keys(a.bigrams), ...Object.keys(b.bigrams)]);
-  for (const bg of allBgNames) {
-    if (UNSAFE_PROP_KEYS.has(bg)) continue;
-    const ba = a.bigrams[bg];
-    const bb = b.bigrams[bg];
-    if (ba && !bb) mergedBigrams[bg] = { ...ba };
-    else if (!ba && bb) mergedBigrams[bg] = { ...bb };
-    else if (ba && bb) {
-      const winner = (bb.attempts || 0) > (ba.attempts || 0) ? bb : ba;
-      mergedBigrams[bg] = {
-        attempts: Math.max(ba.attempts || 0, bb.attempts || 0),
-        errors: Math.max(ba.errors || 0, bb.errors || 0),
-        avgLatencyMs: winner.avgLatencyMs || 0,
-      };
+  const mergeSeq = (mapA = {}, mapB = {}) => {
+    const out = {};
+    const names = new Set([...Object.keys(mapA), ...Object.keys(mapB)]);
+    for (const seq of names) {
+      if (UNSAFE_PROP_KEYS.has(seq)) continue;
+      const aItem = mapA[seq];
+      const bItem = mapB[seq];
+      if (aItem && !bItem) out[seq] = { ...aItem };
+      else if (!aItem && bItem) out[seq] = { ...bItem };
+      else if (aItem && bItem) {
+        const winner = (bItem.attempts || 0) > (aItem.attempts || 0) ? bItem : aItem;
+        out[seq] = {
+          attempts: Math.max(aItem.attempts || 0, bItem.attempts || 0),
+          errors: Math.max(aItem.errors || 0, bItem.errors || 0),
+          avgLatencyMs: winner.avgLatencyMs || 0,
+        };
+      }
     }
-  }
+    return out;
+  };
+
+  const mergedBigrams = mergeSeq(a.bigrams, b.bigrams);
+  const mergedTrigrams = mergeSeq(a.trigrams, b.trigrams);
 
   const latestTs =
     new Date(a.updatedAt || 0) >= new Date(b.updatedAt || 0) ? a.updatedAt : b.updatedAt;
@@ -379,6 +471,7 @@ export function mergeTimingStatsObjects(rawA, rawB) {
     schemaVersion: 1,
     keys: mergedKeys,
     bigrams: capBigramEntries(mergedBigrams, MAX_BIGRAMS_STORED),
+    trigrams: capTrigramEntries(mergedTrigrams, MAX_TRIGRAMS_STORED),
     updatedAt: latestTs || null,
   };
 }

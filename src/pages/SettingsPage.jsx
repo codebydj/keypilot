@@ -359,6 +359,25 @@ export function SettingsPage() {
                 })}
               </div>
             </div>
+
+            <label
+              className="flex items-center justify-between gap-3 pt-2.5 border-t min-h-11 cursor-pointer"
+              style={{ borderColor: 'var(--kp-border)' }}
+            >
+              <div>
+                <div className="text-xs font-bold">Character speech &amp; thought bubbles</div>
+                <div className="text-[11px]" style={{ color: 'var(--kp-text-muted)' }}>
+                  Show manga-style Hana and Pip reaction messages outside active typing.
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.showCompanionBubbles !== false}
+                onChange={(e) => updateSettings({ showCompanionBubbles: e.target.checked })}
+                aria-label="Show character speech and thought bubbles"
+                className="w-5 h-5 shrink-0"
+              />
+            </label>
           </Card>
 
           <Card as="section" className="kp-density-card space-y-3">
@@ -503,15 +522,35 @@ export function SettingsPage() {
                   </p>
                 </div>
               </div>
-              <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer min-h-10">
-                <input
-                  type="checkbox"
-                  checked={settings.sfxCaptions !== false}
-                  onChange={(e) => updateSettings({ sfxCaptions: e.target.checked })}
-                  className="w-4 h-4 accent-purple-500"
-                />
-                <span>English SFX captions</span>
-              </label>
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer min-h-10">
+                  <input
+                    type="checkbox"
+                    checked={settings.sfxCaptions !== false}
+                    onChange={(e) => updateSettings({ sfxCaptions: e.target.checked })}
+                    className="w-4 h-4 accent-purple-500"
+                  />
+                  <span>English SFX captions</span>
+                </label>
+                <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer min-h-10">
+                  <input
+                    type="checkbox"
+                    checked={settings.companionMotion !== false}
+                    onChange={(e) => updateSettings({ companionMotion: e.target.checked })}
+                    className="w-4 h-4 accent-purple-500"
+                  />
+                  <span>Companion motion</span>
+                </label>
+                <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer min-h-10">
+                  <input
+                    type="checkbox"
+                    checked={settings.celebrationEffects !== false}
+                    onChange={(e) => updateSettings({ celebrationEffects: e.target.checked })}
+                    className="w-4 h-4 accent-purple-500"
+                  />
+                  <span>Celebration effects</span>
+                </label>
+              </div>
             </div>
 
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
@@ -946,13 +985,32 @@ export function SettingsPage() {
                 />
                 Master mute
               </label>
+              <label className="flex items-center gap-2 text-sm font-medium min-h-11 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={soundSettings.focusSoundEnabled !== false}
+                  onChange={(e) => updateSoundSettings({ focusSoundEnabled: e.target.checked })}
+                  className="w-5 h-5"
+                />
+                Keystrokes in Focus Mode
+              </label>
+              <label className="flex items-center gap-2 text-sm font-medium min-h-11 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(soundSettings.ambientSoundEnabled)}
+                  onChange={(e) => updateSoundSettings({ ambientSoundEnabled: e.target.checked })}
+                  className="w-5 h-5"
+                />
+                Soft ambient synth hum
+              </label>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
               {[
                 { key: 'keyboardVolume', label: 'Keyboard Volume' },
                 { key: 'uiVolume', label: 'UI Volume' },
                 { key: 'rewardVolume', label: 'Reward Volume' },
+                { key: 'ambientSoundVolume', label: 'Ambient Volume' },
               ].map((ctrl) => (
                 <label key={ctrl.key} className="block space-y-1">
                   <span className="font-semibold" style={{ color: 'var(--kp-text-muted)' }}>
@@ -1036,7 +1094,7 @@ export function SettingsPage() {
       >
         <div className="space-y-4">
           <p className="text-xs sm:text-sm" style={{ color: 'var(--kp-text-muted)' }}>
-            This permanently removes all sessions, lessons, 600-stage academy progress, XP/achievements, custom passages, settings, and IndexedDB collections from this browser (your selected visual theme will stay). Consider exporting a backup first.
+            This permanently removes all sessions, lessons, 684-stage academy progress, XP/achievements, custom passages, settings, and IndexedDB collections from this browser (your selected visual theme will stay). Consider exporting a backup first.
           </p>
           <div className="flex flex-wrap justify-end gap-2">
             <button

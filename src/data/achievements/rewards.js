@@ -41,6 +41,36 @@ export const TITLES = [
     unlockCondition: 'Reach Level 20',
     isUnlocked: (ctx) => ctx.level >= 20,
   },
+  {
+    id: 'title-architect',
+    name: 'Memory Architect',
+    description: 'Unlocked by completing 5+ scheduled Smart Revision drills.',
+    unlockCondition: 'Complete 5 smart revisions',
+    isUnlocked: (ctx) => (ctx.revisionsCompleted || 0) >= 5,
+  },
+  {
+    id: 'title-dragon',
+    name: 'Dragon Speedster',
+    description: 'Unlocked by earning the Dragon animal speed rank (120+ WPM).',
+    unlockCondition: 'Qualify for Dragon Rank',
+    isUnlocked: (ctx) => (ctx.animalRankTier || 0) >= 6,
+  },
+  {
+    id: 'title-archivist',
+    name: 'Season Archivist',
+    description: 'Unlocked by collecting 5+ monthly challenge badges.',
+    unlockCondition: 'Earn 5 monthly badges',
+    isUnlocked: (ctx) => (ctx.monthlyBadgesTotal || 0) >= 5,
+  },
+];
+
+export const ITEM_CATEGORIES = [
+  'All',
+  'Companion Crest',
+  'Accessory',
+  'Aura',
+  'Rank Trophy',
+  'Seasonal Collectible',
 ];
 
 export const COMPANION_ITEMS = [
@@ -65,7 +95,39 @@ export const COMPANION_ITEMS = [
     name: 'Starlight Halo',
     type: 'Aura',
     description: 'Radiant lavender aura for mastering 10+ keyboard keys.',
-    unlockCondition: 'Master 10 keys',
+    unlockCondition: 'Master 10 keys (95%+ acc, 20+ hits)',
     isUnlocked: (ctx) => ctx.masteredKeysCount >= 10,
+  },
+  {
+    id: 'item-cheetah-charm',
+    name: 'Cheetah Sprint Charm',
+    type: 'Rank Trophy',
+    description: 'Agile sprint charm awarded upon qualifying for Cheetah Rank or higher.',
+    unlockCondition: 'Qualify for Cheetah Rank (60+ WPM)',
+    isUnlocked: (ctx) => (ctx.animalRankTier || 0) >= 4,
+  },
+  {
+    id: 'item-dragon-crest',
+    name: 'Dragon Crest Seal',
+    type: 'Rank Trophy',
+    description: 'Mythic academy seal forged for Dragon-tier speed typists.',
+    unlockCondition: 'Qualify for Dragon Rank (120+ WPM)',
+    isUnlocked: (ctx) => (ctx.animalRankTier || 0) >= 6,
+  },
+  {
+    id: 'item-revision-compass',
+    name: 'Revision Compass',
+    type: 'Accessory',
+    description: 'Precision pocket compass earned by recovering 3+ weak keys.',
+    unlockCondition: 'Recover 3+ weak keys via adaptive drills',
+    isUnlocked: (ctx) => (ctx.recoveredWeakKeysCount || 0) >= 3,
+  },
+  {
+    id: 'item-seasonal-lantern',
+    name: 'Seasonal Star Lantern',
+    type: 'Seasonal Collectible',
+    description: 'Keepsake lantern glowing for pilots who earn 3+ monthly badges.',
+    unlockCondition: 'Earn 3 monthly challenge badges',
+    isUnlocked: (ctx) => (ctx.monthlyBadgesTotal || 0) >= 3,
   },
 ];

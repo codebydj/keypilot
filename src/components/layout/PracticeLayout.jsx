@@ -24,6 +24,8 @@ import { effectsBus } from '../effects/effectsBus';
 import { flushAllDeferredPersistenceSync } from '../../utils/deferredPersistence';
 import { loadResultPage } from '../../utils/prefetchResult';
 import { CharacterDisplay } from '../companion/CharacterDisplay';
+import { MangaBubble } from '../companion/MangaBubble';
+import { pickMangaBubble } from '../../data/companion/dialogue';
 import { Modal } from '../ui/Modal';
 
 export function PracticeLayout({
@@ -513,10 +515,7 @@ export function PracticeLayout({
         maxWidth="max-w-sm"
       >
         <div className="space-y-2.5">
-          <div
-            className="flex items-center gap-3 rounded-xl border px-3 py-2"
-            style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
-          >
+          <div className="flex items-center gap-3">
             <CharacterDisplay
               character="hana"
               expression="idle"
@@ -525,9 +524,11 @@ export function PracticeLayout({
               decorative
               framed={false}
             />
-            <p className="text-xs font-semibold leading-snug" style={{ color: 'var(--kp-text-muted)' }}>
-              Paused cleanly. Adjust typing preferences below or resume whenever you are ready.
-            </p>
+            <div className="min-w-0 flex-1">
+              <MangaBubble variant="thought" tailPosition="left" compact>
+                {pickMangaBubble({ situation: 'focus', context: { seed: title } })}
+              </MangaBubble>
+            </div>
           </div>
 
           <button

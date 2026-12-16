@@ -19,13 +19,19 @@ import {
   getStageProgress,
   getStageAttempts,
   getStageUnlocks,
+  ensureCurriculumMigrated,
   saveStageAttemptAndProgress,
   computeTodayStats,
   computeTotalPracticeMinutes,
   computeStreakDays,
   getAnimalRankState,
   saveAnimalRankState,
+  getRevisionSchedule,
+  saveRevisionSchedule,
+  recordRevisionDrillOutcome,
 } from '../utils/storage';
+import { analyzeKeyboardStats } from '../utils/adaptiveEngine';
+import { syncRevisionQueueFromAnalysis } from '../utils/revisionScheduler';
 import { reconcileAnimalRankState } from '../utils/animalRank';
 import { normalizeKeyForStats } from '../utils/keyboardMetrics';
 import { registerPreFlushHook } from '../utils/deferredPersistence';
@@ -45,11 +51,12 @@ export function AppProvider({ children }) {
   const [gamification, setGamification] = useState(() => getGamification());
   const [lessonsProgress, setLessonsProgress] = useState(() => getLessonsProgress());
   const [adaptiveProgress, setAdaptiveProgress] = useState(() => getAdaptiveProgress());
-  const [stageProgress, setStageProgress] = useState(() => getStageProgress());
+  const [stageProgress, setStageProgress] = useState(() => ensureCurriculumMigrated().stageProgress);
   const [stageAttempts, setStageAttempts] = useState(() => getStageAttempts());
   const [stageUnlocks, setStageUnlocks] = useState(() => getStageUnlocks());
   const [timingStats, setTimingStats] = useState(() => getTimingStats());
   const [animalRankState, setAnimalRankState] = useState(() => getAnimalRankState());
+  const [revisionSchedule, setRevisionSchedule] = useState(() => getRevisionSchedule());
   const [lastRecordedSession, setLastRecordedSession] = useState(null);
   const [isFocusMode, setIsFocusMode] = useState(false);
 
@@ -96,6 +103,9 @@ export function AppProvider({ children }) {
   }, [flushPendingKeyStatsSync]);
 
   useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.focusMode = isFocusMode ? 'true' : 'false';
+    }
     if (!isFocusMode) {
       flushPendingKeyStatsSync();
     }
@@ -206,13 +216,33 @@ export function AppProvider({ children }) {
     flushPendingKeyStatsSync();
     const nextAdaptive = saveAdaptiveDrillResult(payload);
     setAdaptiveProgress(nextAdaptive);
+    const revTargets = [
+      ...(Array.isArray(payload?.revisionTargets) ? payload.revisionTargets : []),
+      ...(Array.isArray(payload?.targetKeys) ? payload.targetKeys : []),
+      ...(Array.isArray(payload?.targetBigrams) ? payload.targetBigrams : []),
+      ...(Array.isArray(payload?.targetTrigrams) ? payload.targetTrigrams : []),
+    ];
+    if (revTargets.length > 0) {
+      const nextRev = recordRevisionDrillOutcome({
+        targets: Array.from(new Set(revTargets)),
+        accuracy: Number(payload?.accuracy) || 85,
+        passed: Number(payload?.accuracy || 0) >= 85,
+      });
+      setRevisionSchedule(nextRev);
+    }
     return nextAdaptive;
   }, [flushPendingKeyStatsSync]);
 
-  const recordStageResult = useCallback((stage, evaluation, metrics, sessionId = null) => {
+  const recordRevisionReview = useCallback((payload) => {
+    const nextRev = recordRevisionDrillOutcome(payload);
+    setRevisionSchedule(nextRev);
+    return nextRev;
+  }, []);
+
+  const recordStageResult = useCallback((stage, evaluation, metrics, sessionId = null, extra = {}) => {
     flushPendingKeyStatsSync();
     const stableId = sessionId || `stage_${stage.id}_${Date.now()}`;
-    const res = saveStageAttemptAndProgress(stage, evaluation, metrics, stableId);
+    const res = saveStageAttemptAndProgress(stage, evaluation, metrics, stableId, extra);
     setStageProgress(res.stageProgress);
     setStageAttempts(res.stageAttempts);
     setStageUnlocks(res.stageUnlocks);
@@ -249,10 +279,12 @@ export function AppProvider({ children }) {
     setGamification(getGamification());
     setLessonsProgress(getLessonsProgress());
     setAdaptiveProgress(getAdaptiveProgress());
-    setStageProgress(getStageProgress());
+    const migrated = ensureCurriculumMigrated();
+    setStageProgress(migrated.stageProgress);
     setStageAttempts(getStageAttempts());
-    setStageUnlocks(getStageUnlocks());
+    setStageUnlocks(migrated.stageUnlocks);
     setAnimalRankState(getAnimalRankState());
+    setRevisionSchedule(getRevisionSchedule());
   }, []);
 
   const refreshFromStorageAsync = useCallback(async () => {
@@ -265,10 +297,12 @@ export function AppProvider({ children }) {
     setGamification(getGamification());
     setLessonsProgress(getLessonsProgress());
     setAdaptiveProgress(getAdaptiveProgress());
-    setStageProgress(getStageProgress());
+    const migratedAsync = ensureCurriculumMigrated();
+    setStageProgress(migratedAsync.stageProgress);
     setStageAttempts(getStageAttempts());
-    setStageUnlocks(getStageUnlocks());
+    setStageUnlocks(migratedAsync.stageUnlocks);
     setAnimalRankState(getAnimalRankState());
+    setRevisionSchedule(getRevisionSchedule());
     return hydrated;
   }, []);
 
@@ -287,6 +321,18 @@ export function AppProvider({ children }) {
       setAnimalRankState(next);
     }
   }, [animalRankReconcile, animalRankState]);
+
+  useEffect(() => {
+    const analysis = analyzeKeyboardStats(keyboardStats, adaptiveProgress, undefined, timingStats);
+    setRevisionSchedule((prev) => {
+      const next = syncRevisionQueueFromAnalysis(prev, analysis);
+      if (next !== prev) {
+        saveRevisionSchedule(next);
+        return next;
+      }
+      return prev;
+    });
+  }, [keyboardStats, timingStats, adaptiveProgress]);
 
   const acknowledgeAnimalRankUpgrade = useCallback(() => {
     const rankId = animalRankReconcile.current?.rank?.id;
@@ -344,6 +390,7 @@ export function AppProvider({ children }) {
       stageUnlocks,
       animalRankState,
       animalRankStatus: animalRankReconcile,
+      revisionSchedule,
       acknowledgeAnimalRankUpgrade,
       summary,
       lastRecordedSession,
@@ -352,6 +399,7 @@ export function AppProvider({ children }) {
       recordSession,
       recordLessonCompletion,
       recordAdaptiveDrill,
+      recordRevisionReview,
       recordStageResult,
       recordKeyAttempt,
       flushPendingKeyStatsSync,
@@ -376,6 +424,7 @@ export function AppProvider({ children }) {
       stageUnlocks,
       animalRankState,
       animalRankReconcile,
+      revisionSchedule,
       acknowledgeAnimalRankUpgrade,
       summary,
       lastRecordedSession,
@@ -383,6 +432,7 @@ export function AppProvider({ children }) {
       recordSession,
       recordLessonCompletion,
       recordAdaptiveDrill,
+      recordRevisionReview,
       recordStageResult,
       recordKeyAttempt,
       flushPendingKeyStatsSync,

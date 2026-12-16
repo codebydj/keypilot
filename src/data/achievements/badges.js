@@ -12,6 +12,8 @@ export const ACHIEVEMENT_CATEGORIES = [
   'Lessons',
   'Keyboard Mastery',
   'Weak-Key Improvement',
+  'Adaptive Learning',
+  'Animal Ranks',
   'Games',
   'Programmer Mode',
   'Persistence',

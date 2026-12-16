@@ -30,8 +30,17 @@ export function useMotion() {
         prefersReduced,
         isFocusMode,
         isResultRoute,
+        companionMotion: settings.companionMotion !== false,
+        celebrationEffects: settings.celebrationEffects !== false,
       }),
-    [settings.visualEffects, prefersReduced, isFocusMode, isResultRoute]
+    [
+      settings.visualEffects,
+      prefersReduced,
+      isFocusMode,
+      isResultRoute,
+      settings.companionMotion,
+      settings.celebrationEffects,
+    ]
   );
 
   useEffect(() => {

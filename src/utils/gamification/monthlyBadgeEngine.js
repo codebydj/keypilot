@@ -15,6 +15,14 @@ export function getLocalMonthKey(dateInput = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
+export function getSeasonForMonth(monthNum) {
+  const m = Number(monthNum) || 1;
+  if (m === 12 || m <= 2) return 'Winter';
+  if (m <= 5) return 'Spring';
+  if (m <= 8) return 'Summer';
+  return 'Autumn';
+}
+
 export function parseMonthKey(monthKey) {
   const m = String(monthKey || '').match(/^(\d{4})-(\d{2})$/);
   if (!m) {
@@ -147,16 +155,23 @@ export function reconcileMonthlyBadges({
     earnedByMonth: nextEarnedByMonth,
   };
 
+  const lifetimeEarnedCount = Object.values(nextEarnedByMonth).reduce(
+    (sum, mMap) => sum + (mMap && typeof mMap === 'object' ? Object.keys(mMap).length : 0),
+    0
+  );
+
   return {
     monthKey,
     year,
     month,
+    season: getSeasonForMonth(month),
     monthTheme,
     metrics,
     badges: evaluatedBadges,
     newlyUnlocked,
     earnedCount: evaluatedBadges.filter((b) => b.unlocked).length,
     totalCount: evaluatedBadges.length,
+    lifetimeEarnedCount,
     nextState,
   };
 }

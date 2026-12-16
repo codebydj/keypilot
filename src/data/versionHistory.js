@@ -1,6 +1,92 @@
-export const APP_VERSION = '0.7.3';
+export const APP_VERSION = '0.11.0';
 
 export const VERSION_HISTORY = [
+  {
+    version: '0.11.0',
+    date: '2026-12-16',
+    tag: 'Phase 10',
+    title: 'Advanced Adaptive Learning, Gamification & UX Upgrade',
+    changes: [
+      'Upgraded adaptive learning with bounded trigram timing/error tracking, session rhythm consistency scoring, invalid-session guards, weak-key severity & recovery states, and optional adaptive difficulty calibration without altering the 684-stage sequence.',
+      'Built deterministic local-first Smart Revision Scheduler (revisionScheduler.js, keypilot_revision_schedule) with spaced-repetition intervals (4h -> 14d), cooldown anti-spam guards, automatic mastery retirement, and ranked Learning Path integration across Academy and Weak Keys.',
+      'Expanded achievements (Animal Ranks, Adaptive Learning, 684-Stage Grandmaster), seasonal/monthly badge filters & lifetime progress, expanded titles & equippable Inventory collectibles, Rank History & 6-tier milestone display on AnimalRankCard, and unified XP anti-farming guards across all activity modes.',
+      'Improved UX, accessibility & sound controls: repositioned RewardToast to top-right so Result actions stay unobstructed, added Modal focus restoration & TypingArea ARIA live announcements, added Focus Mode keystroke sound toggle, optional soft ambient synth, and companion/celebration motion controls.',
+    ],
+  },
+  {
+    version: '0.10.0',
+    date: '2026-12-16',
+    tag: 'Phase 9',
+    title: 'Complete 684-Stage Cumulative Curriculum & Multi-Exercise Course Redesign',
+    changes: [
+      'Redesigned all 684 Academy stages into a structured, cumulative typing course spanning posture, anchors, progressive row-by-row key additions, real filtered word banks, phrases, sentences, multi-paragraph prose, numbers, symbols, and long-form mastery capstones.',
+      'Built cumulativeEngine.js and curriculumContentBank.js enforcing learned-key purity across early stages so words and combinations never contain unlearned keys.',
+      'Replaced single-string stage drills with multi-exercise sequences (Key Warm-up -> Combinations -> Cumulative Words -> Phrases / Sentences / Paragraphs / Checkpoints) inside an upgraded Focus-Mode StageDetailPage with exercise stepper and adaptive weak-key warm-up.',
+      'Upgraded ResultPage with exercise-by-exercise performance breakdown and direct Retry Failed Exercise flow, plus safe idempotent legacy progress migration (curriculumMigration.js, keypilot_curriculum_meta) preserving all completed stages, stars, unlocks, XP, and backups.',
+    ],
+  },
+  {
+    version: '0.9.0',
+    date: '2026-12-16',
+    tag: 'Phase 8',
+    title: 'Gameplay Expansion, Adaptive Arcade Engines, Progression & Game Analytics',
+    changes: [
+      'Added 4 full interactive typing game engines—Space Typing Race (3-rival orbital track), Falling-Word Defense (orbital dome lock-on defense), Typing Boss Battle (tiered Glitch Sentinel raid), and Keyboard Dungeon (5-room tactical crawl)—alongside the 4 classic arcade modes.',
+      'Connected games to the adaptive learning engine (gameAdaptive.js) so Falling-Word Defense, Space Typing Race, Boss Battle, and Dungeon challenges dynamically weight weak keys, slow bigrams, and calibrated rival speeds.',
+      'Built Game Progression & Replay (gameProgress.js, keypilot_game_progress): per-mode personal bests, win streaks, unlockable Master difficulty, Daily Featured Game, Weekly Arcade Pilot Goal (+90 XP), and deterministic history replays.',
+      'Added Typing Games Analytics (gameAnalytics.js & GameAnalyticsSection) inside AnalyticsPage, plus XP anti-farming guards, mission time/session counting, and 4 new Games achievements.',
+    ],
+  },
+  {
+    version: '0.8.1',
+    date: '2026-12-16',
+    tag: 'Phase 7F',
+    title: 'Anime Art Pack Expansion Prompts, Alpha Validation & Selective Integration',
+    changes: [
+      'Authored the prioritized Phase 7F art prompt specification (docs/PHASE_7F_ART_PROMPTS.md) covering P0–P3 Character (Kaede, Rin, Kiri, expanded Mochi/Yuki), Environment, Banner, Game Card, and Reward/Collectible targets without generating unapproved assets.',
+      'Upgraded scripts/optimize-art.mjs and scripts/check-art.mjs with filename normalization, raster master (.png/.jpg/.jpeg/.webp) ingestion, games and rewards budgets, and real Sharp WebP header, dimension, and alpha transparency verification.',
+      'Improved companionAssets.js with expanded character pose mappings and family-scoped fallback (keeping unavailable Kaede, Rin, and Kiri slots unrendered while preventing cross-character fallbacks).',
+      'Added resolveAvailableArt, resolveAvailableBanner, and resolveAvailableScene helpers and integrated banner/sticker visuals selectively across ProgrammerPage, GamesPage, and InventoryPage Companion Items.',
+    ],
+  },
+  {
+    version: '0.8.0',
+    date: '2026-12-16',
+    tag: 'Phase 7E',
+    title: 'Complete Anime Character Artwork & Reaction Integration',
+    changes: [
+      'Integrated Professor Mochi (mochi-stand / mochi-explain) into AnalyticsPage with contextual telemetry dialogue bubbles, and Yuki the Archivist (yuki-stand / yuki-explain) into Classic Lessons curriculum guidance.',
+      'Integrated Hana across DailyMissionsPage alongside mission stickers (trophy, thumbsup, heart) and expanded Pip coverage across QuickTest setup, BreakReminderBanner (pip-sleepy + sticker-sleepy), and WeakKeysPage (pip-happy / thinking / alert).',
+      'Extended MangaBubble to support all 8 reaction variants (speech, thought, question, motivation, surprise, warning, celebration, teaching) with automatic suppression in active Focus Mode.',
+      'Extended ResultPage outcome stickers across failures (sticker.sweat), level-ups (sticker.sparkle), victories (sticker.trophy), and stars, and documented the missing character/environment/UI prompts in docs/MISSING_ART_PROMPTS.md without rendering missing character slots.',
+    ],
+  },
+  {
+    version: '0.7.5',
+    date: '2026-12-16',
+    tag: 'Phase 7D Completion',
+    title: '684-Stage Curriculum, Dual-Hand Guide, Skeletons & Mastery Recommendations',
+    changes: [
+      'Expanded the progressive Academy curriculum from 600 to 684 structured stages (Stages 601-684 covering Fluency Synthesis, Technical & Symbol Precision, Endurance Paragraphs, and Apex Mastery Trials) while preserving Stages 1-600 IDs, unlocking logic, and user progress identically.',
+      'Upgraded Keyboard demonstration so Focus Mode and practice screens synchronize both VirtualKeyboard (target, Shift, and optional upcoming-key hint) and a Left/Right dual-hand FingerGuide with row movement cues.',
+      'Improved TypingArea typography, character spacing, line height (1.65), current-character visibility, upcoming-character contrast, and compact three-line Focus Mode framing.',
+      'Added layout-matched Skeleton loading components for Dashboard, Lessons & Stages, Achievements, Analytics, and Games wired into RouteFallback and App Suspense routes.',
+      'Built computeMasteryRecommendation considering weak keys, slow bigrams, rolling accuracy/WPM trend, recently completed exercises, and starter fallbacks, plus documented 6 future game concepts in docs/GAME_CONCEPTS.md.',
+    ],
+  },
+  {
+    version: '0.7.4',
+    date: '2026-12-16',
+    tag: 'Phase 7D',
+    title: 'Modal Sizing, Character Motion, Achievement Filters & Manga Bubbles',
+    changes: [
+      'Fixed dialog.kp-modal CSS specificity so modals and confirmations render as compact centered popups across mobile, tablet, laptop, and desktop viewports with clean button wrapping and RewardToast mobile clearance.',
+      'Removed banner hover zoom scaling from BannerStrip across Dashboard, Academy chapters, Games, Analytics, and Achievements in favor of subtle border/opacity lighting without cropping artwork.',
+      'Redesigned AchievementsPage filter controls with a compact rarity segmented bar, category selector dropdown with per-category badge counts, horizontally scrollable single-row category chips, combined search, and one-tap Reset.',
+      'Added GPU-only CSS character motion effects (breathe, float, think, celebrate, enter, pointer-fine hover) in CharacterDisplay synced with useMotion(), prefers-reduced-motion, and Focus Mode disablement.',
+      'Added MangaBubble speech & thought bubbles with directional tails, trailing thought dots, non-repeating contextual dialogue pools, and Settings → Appearance → Character speech & thought bubbles toggle.',
+    ],
+  },
   {
     version: '0.7.3',
     date: '2026-12-16',

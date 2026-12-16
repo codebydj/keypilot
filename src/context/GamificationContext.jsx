@@ -18,9 +18,15 @@ import {
   clearMistakeHistory,
   getGameHistory,
   saveGameRun,
+  getGameProgress,
+  saveGameProgress,
   getMonthlyBadgesState,
   saveMonthlyBadgesState,
 } from '../utils/storage';
+import {
+  applyRunToGameProgress,
+  computeWeeklyGameGoal,
+} from '../utils/games/gameProgress';
 import { reconcileMonthlyBadges } from '../utils/gamification/monthlyBadgeEngine';
 import { registerPreFlushHook } from '../utils/deferredPersistence';
 import { calculateLevelInfo } from '../utils/gamification/levelCalculator';
@@ -34,7 +40,7 @@ import {
 import { computeTodayMissionMetrics, evaluateMissions } from '../utils/gamification/missionEngine';
 import { evaluateUnlockedRewards } from '../utils/gamification/rewardEngine';
 import { getLocalDateKey, selectMissionsForDate } from '../data/missions/dailyMissions';
-import { TITLES } from '../data/achievements/rewards';
+import { TITLES, COMPANION_ITEMS } from '../data/achievements/rewards';
 import { soundManager } from '../utils/soundManager';
 import { effectsBus } from '../components/effects/effectsBus';
 
@@ -49,6 +55,8 @@ export function GamificationProvider({ children }) {
     stageAttempts,
     keyboardStats,
     adaptiveProgress,
+    animalRankState,
+    revisionSchedule,
     settings,
   } = useApp();
 
@@ -78,6 +86,7 @@ export function GamificationProvider({ children }) {
   const [soundSettings, setSoundSettingsState] = useState(() => getSoundSettings());
   const [mistakeHistory, setMistakeHistory] = useState(() => getMistakeHistory());
   const [gameHistory, setGameHistory] = useState(() => getGameHistory());
+  const [gameProgress, setGameProgress] = useState(() => getGameProgress());
   const [monthlyBadgesState, setMonthlyBadgesState] = useState(() => getMonthlyBadgesState());
   const [toasts, setToasts] = useState([]);
   const [companionMood, setCompanionMood] = useState({
@@ -101,10 +110,10 @@ export function GamificationProvider({ children }) {
 
   const pushToast = useCallback((toast) => {
     const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    setToasts((prev) => [...prev.slice(-3), { id, ...toast }]);
+    setToasts((prev) => [...prev.slice(-1), { id, ...toast }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4200);
+    }, 3600);
   }, []);
 
   const dismissToast = useCallback((id) => {
@@ -130,10 +139,13 @@ export function GamificationProvider({ children }) {
         flags: profile.flags,
         gameHistory,
         adaptiveProgress,
+        animalRankState,
+        revisionSchedule,
+        monthlyBadgesState,
       }),
       level: levelInfo.level,
     }),
-    [sessions, lessonsProgress, stageProgress, stageAttempts, keyboardStats, streaks.longestStreak, profile.flags, gameHistory, adaptiveProgress, levelInfo.level]
+    [sessions, lessonsProgress, stageProgress, stageAttempts, keyboardStats, streaks.longestStreak, profile.flags, gameHistory, adaptiveProgress, animalRankState, revisionSchedule, monthlyBadgesState, levelInfo.level]
   );
 
   const unlockedRewards = useMemo(
@@ -199,6 +211,8 @@ export function GamificationProvider({ children }) {
       passed = true,
       stars = 0,
       improved = false,
+      totalKeystrokes = undefined,
+      durationSeconds = undefined,
       bigComeback = false,
       noBackspace = false,
       typedSecret = false,
@@ -226,6 +240,8 @@ export function GamificationProvider({ children }) {
         passed,
         stars,
         improved,
+        totalKeystrokes,
+        durationSeconds,
         awardedSources: profileRef.current.awardedSources,
       });
 
@@ -300,14 +316,16 @@ export function GamificationProvider({ children }) {
         passed: true,
         improved,
         bigComeback,
+        totalKeystrokes: lastRecordedSession.totalKeystrokes,
+        durationSeconds: lastRecordedSession.durationSeconds,
       });
     }
   }, [lastRecordedSession, sessions, recordActivityOutcome]);
 
   // Daily Missions evaluation
   const missionMetrics = useMemo(
-    () => computeTodayMissionMetrics(sessions, stageAttempts),
-    [sessions, stageAttempts]
+    () => computeTodayMissionMetrics(sessions, stageAttempts, gameHistory),
+    [sessions, stageAttempts, gameHistory]
   );
 
   const dailyMissions = useMemo(
@@ -358,10 +376,41 @@ export function GamificationProvider({ children }) {
     [inventory.equippedTitleId]
   );
 
+  const equipItem = useCallback(
+    (itemId) => {
+      if (!unlockedRewards.unlockedItems.includes(itemId)) return false;
+      const next = { ...inventory, equippedItemId: itemId };
+      saveInventoryState(next);
+      setInventory(next);
+      soundManager.playUI(soundSettings);
+      return true;
+    },
+    [unlockedRewards.unlockedItems, inventory, soundSettings]
+  );
+
+  const equippedItem = useMemo(
+    () => COMPANION_ITEMS.find((i) => i.id === inventory.equippedItemId) || COMPANION_ITEMS[0],
+    [inventory.equippedItemId]
+  );
+
   const updateSoundSettings = useCallback((partial) => {
     const next = saveSoundSettings(partial);
     setSoundSettingsState(next);
+    soundManager.syncAmbient(next);
     return next;
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const handleVisibility = () => {
+      if (document.hidden) soundManager.stopAmbient();
+      else soundManager.syncAmbient(soundSettingsRef.current);
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      soundManager.stopAmbient();
+    };
   }, []);
 
   const recordMistake = useCallback(
@@ -379,14 +428,71 @@ export function GamificationProvider({ children }) {
     setMistakeHistory(clearMistakeHistory());
   }, []);
 
+  const weeklyGameGoal = useMemo(
+    () => computeWeeklyGameGoal({ gameHistory, gameProgress }),
+    [gameHistory, gameProgress]
+  );
+
+  const claimWeeklyGameGoal = useCallback(() => {
+    if (!weeklyGameGoal.completed || weeklyGameGoal.claimed) return false;
+    const sourceKey = `weekly_game_${weeklyGameGoal.weekKey}`;
+    const awarded = awardDirectXP(
+      weeklyGameGoal.xpReward,
+      sourceKey,
+      `Weekly Arcade Goal: ${weeklyGameGoal.title}`
+    );
+    if (!awarded) return false;
+
+    const nextProgress = saveGameProgress({
+      ...gameProgress,
+      weeklyGoals: {
+        ...(gameProgress.weeklyGoals || {}),
+        [weeklyGameGoal.weekKey]: { claimed: true, claimedAt: new Date().toISOString() },
+      },
+    });
+    setGameProgress(nextProgress);
+    soundManager.playReward(soundSettings);
+    pushToast({
+      type: 'mission',
+      title: `Weekly Arcade Bonus: +${weeklyGameGoal.xpReward} XP`,
+      description: weeklyGameGoal.title,
+    });
+    return true;
+  }, [weeklyGameGoal, gameProgress, awardDirectXP, soundSettings, pushToast]);
+
   const recordGameResult = useCallback(
     (run) => {
+      if (!run || typeof run !== 'object') return gameHistory;
+      const keysCount = run.totalKeystrokes !== undefined ? Number(run.totalKeystrokes) : 10;
+      const dur = run.durationSeconds !== undefined ? Number(run.durationSeconds) : 5;
+      if (keysCount < 5 || dur < 1) {
+        return gameHistory;
+      }
+
+      const prevBestScore = gameHistory
+        .filter((g) => g?.gameId === run.gameId)
+        .reduce((m, g) => Math.max(m, Number(g?.score) || 0), 0);
+      const improved = prevBestScore > 0 && (Number(run.score) || 0) > prevBestScore;
+      const passed = run.passed !== false && !run.failedSurvival;
+
       const next = saveGameRun(run);
       setGameHistory(next);
-      recordActivityOutcome({ type: 'game', id: run.id, passed: true });
+      const nextProgress = saveGameProgress(
+        applyRunToGameProgress(gameProgress, run, getLocalDateKey())
+      );
+      setGameProgress(nextProgress);
+
+      recordActivityOutcome({
+        type: 'game',
+        id: run.id,
+        passed,
+        improved,
+        totalKeystrokes: keysCount,
+        durationSeconds: dur,
+      });
       return next;
     },
-    [recordActivityOutcome]
+    [gameHistory, gameProgress, recordActivityOutcome]
   );
 
   const refreshGamificationFromStorage = useCallback(() => {
@@ -411,6 +517,7 @@ export function GamificationProvider({ children }) {
     setSoundSettingsState(getSoundSettings());
     setMistakeHistory(getMistakeHistory());
     setGameHistory(getGameHistory());
+    setGameProgress(getGameProgress());
     setMonthlyBadgesState(getMonthlyBadgesState());
   }, []);
 
@@ -465,12 +572,17 @@ export function GamificationProvider({ children }) {
       unlockedRewards,
       equippedTitle,
       equipTitle,
+      equippedItem,
+      equipItem,
       soundSettings,
       updateSoundSettings,
       mistakeHistory,
       recordMistake,
       clearMistakes,
       gameHistory,
+      gameProgress,
+      weeklyGameGoal,
+      claimWeeklyGameGoal,
       recordGameResult,
       monthlyStatus,
       monthlyBadgesState,
@@ -496,12 +608,17 @@ export function GamificationProvider({ children }) {
       unlockedRewards,
       equippedTitle,
       equipTitle,
+      equippedItem,
+      equipItem,
       soundSettings,
       updateSoundSettings,
       mistakeHistory,
       recordMistake,
       clearMistakes,
       gameHistory,
+      gameProgress,
+      weeklyGameGoal,
+      claimWeeklyGameGoal,
       recordGameResult,
       monthlyStatus,
       monthlyBadgesState,

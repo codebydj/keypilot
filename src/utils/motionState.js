@@ -14,6 +14,8 @@ export function resolveMotionState({
   prefersReduced = false,
   isFocusMode = false,
   isResultRoute = false,
+  companionMotion = true,
+  celebrationEffects = true,
 } = {}) {
   const configured = ['full', 'reduced', 'off'].includes(visualEffects) ? visualEffects : 'full';
   const effectiveLevel =
@@ -32,9 +34,11 @@ export function resolveMotionState({
     allowAmbient: !isPracticeOrResult && isFull,
     allowParallax: !isPracticeOrResult && isFull,
     allowTilt: !isPracticeOrResult && isFull,
-    allowAuraAndRibbons: !isPracticeOrResult && !isOff,
+    allowAuraAndRibbons: !isPracticeOrResult && !isOff && celebrationEffects !== false,
     allowPageTransitions: !isPracticeOrResult && isFull,
-    allowResultEntrance: Boolean(isResultRoute) && !isOff,
+    allowCompanionMotion: !isFocusMode && !isOff && companionMotion !== false,
+    allowCelebrations: !isOff && celebrationEffects !== false,
+    allowResultEntrance: Boolean(isResultRoute) && !isOff && celebrationEffects !== false,
     allowFocusEffects: !isOff,
     allowedFocusEffectNames: FOCUS_ALLOWED_EFFECTS,
     isFocusEffectAllowed(effectName) {

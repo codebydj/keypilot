@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { Star, ArrowRight, Sparkles, CheckCircle2 } from 'lucide-react';
 import { Card } from '../ui';
 import { getStagesBySection } from '../../data/curriculum';
@@ -45,6 +46,10 @@ export function AcademyHero({
   stageProgress,
   onStartStage,
 }) {
+  const navigate = useNavigate();
+  const altSteps = (recommendation?.learningPath || [])
+    .filter((step) => step.id !== 'next-curriculum-stage')
+    .slice(0, 2);
   const recStage = recommendation?.stage;
   const recProgress = recStage ? stageProgress?.[recStage.id] : null;
   const recDiff = resolveStageDifficultyTier(recStage);
@@ -226,22 +231,45 @@ export function AcademyHero({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => recStage && onStartStage(recStage.id)}
-          className="min-h-11 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-extrabold cursor-pointer transition-transform hover:scale-[1.01]"
-          style={{
-            backgroundColor: 'var(--kp-accent)',
-            color: 'var(--kp-accent-contrast)',
-          }}
-        >
-          <span>
-            {recommendation?.isNewUser
-              ? 'Start Stage 1'
-              : `Continue Stage ${recStage?.stageNumber || 1}`}
-          </span>
-          <ArrowRight className="w-4 h-4" aria-hidden="true" />
-        </button>
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => recStage && onStartStage(recStage.id)}
+            className="min-h-11 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-extrabold cursor-pointer transition-transform hover:scale-[1.01]"
+            style={{
+              backgroundColor: 'var(--kp-accent)',
+              color: 'var(--kp-accent-contrast)',
+            }}
+          >
+            <span>
+              {recommendation?.isNewUser
+                ? 'Start Stage 1'
+                : `Continue Stage ${recStage?.stageNumber || 1}`}
+            </span>
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </button>
+
+          {altSteps.length > 0 && (
+            <div className="flex flex-wrap gap-1.5" aria-label="Personalized adaptive suggestions">
+              {altSteps.map((step) => (
+                <button
+                  key={step.id}
+                  type="button"
+                  onClick={() => navigate(step.to, step.state ? { state: step.state } : undefined)}
+                  title={step.why}
+                  className="min-h-10 flex-1 min-w-[140px] px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer truncate"
+                  style={{
+                    backgroundColor: 'var(--kp-bg-subtle)',
+                    borderColor: 'var(--kp-border)',
+                    color: 'var(--kp-accent)',
+                  }}
+                >
+                  {step.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </Card>
     </div>
   );

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Target, CheckCircle2, AlertTriangle, Activity, Play, Gauge } from 'lucide-react';
+import { Target, CheckCircle2, AlertTriangle, Activity, Play, Gauge, CalendarClock } from 'lucide-react';
 import { useAdaptiveLearning } from '../hooks/useAdaptiveLearning';
 import { useApp } from '../context/AppContext';
 import { VirtualKeyboard } from '../components/keyboard/VirtualKeyboard';
@@ -41,6 +41,44 @@ export function WeakKeysPage() {
     });
   };
 
+  const startTrigramDrill = (trigrams = null) => {
+    const list =
+      Array.isArray(trigrams) && trigrams.length > 0
+        ? trigrams
+        : analysis.difficultTrigrams.length > 0
+          ? analysis.difficultTrigrams.slice(0, 4).map((t) => t.trigram)
+          : analysis.slowestTrigrams.slice(0, 4).map((t) => t.trigram);
+    const clean = list.length > 0 ? list : ['the', 'ing', 'and', 'ion'];
+    setActiveDrill({
+      targetKeys: Array.from(new Set(clean.flatMap((t) => t.split('')))),
+      targetTrigrams: clean,
+      title: 'Difficult Trigram Flow Drill',
+      initialAccuracy: 76,
+    });
+  };
+
+  const startDueRevisionDrill = () => {
+    const due = analysis.dueRevisions?.dueItems || [];
+    if (due.length === 0) {
+      startMultiWeakDrill();
+      return;
+    }
+    const keys = due.filter((d) => d.kind === 'key').map((d) => d.target);
+    const bgs = due.filter((d) => d.kind === 'bigram').map((d) => d.target);
+    const tgs = due.filter((d) => d.kind === 'trigram').map((d) => d.target);
+    const mergedKeys = Array.from(
+      new Set([...keys, ...bgs.flatMap((b) => b.split('')), ...tgs.flatMap((t) => t.split(''))])
+    );
+    setActiveDrill({
+      targetKeys: mergedKeys.length > 0 ? mergedKeys : ['a', 's', 'd', 'f'],
+      targetBigrams: bgs.length > 0 ? bgs : null,
+      targetTrigrams: tgs.length > 0 ? tgs : null,
+      revisionTargets: due.map((d) => d.id),
+      title: 'Scheduled Smart Revision',
+      initialAccuracy: analysis.weakKeys?.[0]?.accuracy ?? 80,
+    });
+  };
+
   useEffect(() => {
     if (location.state?.autoDrill) {
       setActiveDrill(location.state.autoDrill);
@@ -61,6 +99,8 @@ export function WeakKeysPage() {
       <AdaptivePractice
         targetKeys={activeDrill.targetKeys}
         targetBigrams={activeDrill.targetBigrams}
+        targetTrigrams={activeDrill.targetTrigrams}
+        revisionTargets={activeDrill.revisionTargets}
         drillTitle={activeDrill.title}
         initialAccuracy={activeDrill.initialAccuracy}
         difficultyLevelOverride={activeDrill.difficultyLevel || null}
@@ -97,6 +137,10 @@ export function WeakKeysPage() {
     }
     if (rec.actionType === 'train-bigram') {
       startSlowBigramDrill(rec.targetBigrams);
+      return;
+    }
+    if (rec.actionType === 'train-trigram') {
+      startTrigramDrill(rec.targetTrigrams);
       return;
     }
     const keys = rec.targetKeys && rec.targetKeys.length > 0 ? rec.targetKeys : ['a', 's', 'd', 'f'];
@@ -240,6 +284,7 @@ export function WeakKeysPage() {
           keyboardStats={keyboardStats}
           timingStats={timingStats}
           onDrillSlowBigrams={(bgs) => startSlowBigramDrill(bgs)}
+          onDrillTrigrams={(tgs) => startTrigramDrill(tgs)}
           onDrillKey={(k) => startKeyDrill(k)}
           defaultHeatmapType="speed"
         />
@@ -252,6 +297,13 @@ export function WeakKeysPage() {
                 : analysis.weakKeys.length > 0
                   ? 'alert'
                   : 'happy'
+            }
+            bubbleVariant={
+              analysis.qualified.length === 0
+                ? 'question'
+                : analysis.weakKeys.length > 0
+                  ? 'warning'
+                  : 'celebration'
             }
             title="Pip • Weak-Key Tutor"
             badgeText={
@@ -281,6 +333,50 @@ export function WeakKeysPage() {
             recommendations={analysis.recommendations}
             onAction={handleRecommendationAction}
           />
+
+          {/* Smart Revision Scheduler Queue */}
+          <section
+            aria-label="Smart revision schedule"
+            className="rounded-2xl border p-4 sm:p-5 space-y-3"
+            style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div>
+                <h2 className="text-base font-bold flex items-center gap-2">
+                  <CalendarClock className="w-4 h-4" style={{ color: 'var(--kp-accent)' }} aria-hidden="true" />
+                  Smart Revision Schedule ({analysis.dueRevisions?.totalDueCount || 0} due now)
+                </h2>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--kp-text-muted)' }}>
+                  Spaced-repetition intervals grow after clean runs ({analysis.dueRevisions?.completedRevisionsCount || 0} completed • {analysis.recoveredKeys?.length || 0} weak keys recovered).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={startDueRevisionDrill}
+                className="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
+                style={{ backgroundColor: 'var(--kp-accent)', color: 'var(--kp-accent-contrast)' }}
+              >
+                <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                {(analysis.dueRevisions?.totalDueCount || 0) > 0 ? 'Start Due Revision' : 'Practice Focus Keys'}
+              </button>
+            </div>
+            {(analysis.dueRevisions?.dueItems || []).length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {analysis.dueRevisions.dueItems.map((item) => (
+                  <span
+                    key={item.id}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs font-mono-typing font-bold"
+                    style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
+                  >
+                    <span style={{ color: 'var(--kp-accent)' }}>{item.target.toUpperCase()}</span>
+                    <span className="font-sans text-[10px]" style={{ color: 'var(--kp-text-soft)' }}>
+                      {item.kind} • {item.intervalHours}h step
+                    </span>
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
 
           {/* Interactive Heatmap & Click Inspection */}
           <section aria-label="Weak key keyboard heatmap" className="space-y-3">

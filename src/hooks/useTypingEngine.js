@@ -46,6 +46,7 @@ export function useTypingEngine({
   const runSeqRef = useRef(1);
   const lastKeystrokeTsRef = useRef(null);
   const lastExpectedCharRef = useRef(null);
+  const secondLastExpectedCharRef = useRef(null);
   const onCompleteRef = useRef(onComplete);
   const onKeyAttemptRef = useRef(onKeyAttempt);
   const stopOnErrorRef = useRef(Boolean(stopOnError));
@@ -97,6 +98,7 @@ export function useTypingEngine({
           usedBackspace: usedBackspaceRef.current,
           typedSecretCallsign: finalTyped.toLowerCase().includes('keypilot'),
           codeMetrics: timingSummary.codeMetrics,
+          consistencyPct: timingSummary.consistencyPct,
           timingSummary,
         });
       }
@@ -114,6 +116,7 @@ export function useTypingEngine({
     timingAccumulatorRef.current = createTimingAccumulator();
     lastKeystrokeTsRef.current = null;
     lastExpectedCharRef.current = null;
+    secondLastExpectedCharRef.current = null;
     setStatus('idle');
     setTypedText('');
     setCorrectKeystrokes(0);
@@ -218,11 +221,16 @@ export function useTypingEngine({
             isCorrect,
             latencyMs: firstCharLatency,
             prevChar: lastExpectedCharRef.current,
+            prevPrevChar: secondLastExpectedCharRef.current,
             isIndentPos: isLeadingIndentPosition(passageText, pos),
           });
-          lastExpectedCharRef.current = isCorrect ? expected : stopOnErrorRef.current ? lastExpectedCharRef.current : expected;
+          if (isCorrect || !stopOnErrorRef.current) {
+            secondLastExpectedCharRef.current = lastExpectedCharRef.current;
+            lastExpectedCharRef.current = expected;
+          }
           lastKeystrokeTsRef.current = keyTs;
         } else {
+          secondLastExpectedCharRef.current = null;
           lastExpectedCharRef.current = null;
           lastKeystrokeTsRef.current = keyTs;
         }
@@ -288,6 +296,7 @@ export function useTypingEngine({
     if (typedText.length === 0) return;
     usedBackspaceRef.current = true;
     lastExpectedCharRef.current = null;
+    secondLastExpectedCharRef.current = null;
     setTypedText((prev) => prev.slice(0, -1));
   }, [status, typedText.length]);
 

@@ -1,6 +1,7 @@
 import { BADGES } from '../../data/achievements/badges.js';
 import { SECRET_CHALLENGES } from '../../data/achievements/secretChallenges.js';
 import { ADVANCED_BADGES } from '../../data/achievements/advancedBadges.js';
+import { getAnimalRankById, getCurrentAnimalRank } from '../animalRank.js';
 
 export const ALL_ACHIEVEMENTS = [...BADGES, ...SECRET_CHALLENGES, ...ADVANCED_BADGES];
 
@@ -14,6 +15,9 @@ export function buildAchievementContext({
   flags = {},
   gameHistory = [],
   adaptiveProgress = {},
+  animalRankState = null,
+  revisionSchedule = null,
+  monthlyBadgesState = null,
 }) {
   const quickTestCount = sessions.filter((s) => !s.type || s.type === 'quick-test').length;
   const lessonValues = Object.values(lessonsProgress || {});
@@ -40,6 +44,7 @@ export function buildAchievementContext({
   let programmerCount = 0;
   let programmerBestWpm = 0;
   let programmerBestAcc = 0;
+  let bestConsistencyPct = 0;
   const dailyKeystrokes = {};
   const distinctMonths = new Set();
 
@@ -50,8 +55,10 @@ export function buildAchievementContext({
     const dur = Math.max(0, Number(s.durationSeconds) || 0);
     const keys = Number(s.totalKeystrokes) || 0;
     const errs = Number(s.incorrectKeystrokes) || 0;
+    const cons = Number(s.consistencyPct) || 0;
 
     totalSeconds += dur;
+    if (cons > bestConsistencyPct && dur > 0) bestConsistencyPct = cons;
     if (wpm >= 80 && dur > 0) sessions80Plus += 1;
     if (wpm >= 100 && dur > 0) sessions100Plus += 1;
     if (acc >= 97 && dur > 0) sessions97Plus += 1;
@@ -115,14 +122,43 @@ export function buildAchievementContext({
 
   const hasFlawlessSession = flawlessCount > 0;
 
-  const adaptiveDrillsCount = Object.values(adaptiveProgress || {}).reduce(
-    (sum, item) => sum + (Number(item?.drillsCompleted) || (item ? 1 : 0)),
+  const adaptiveDrillsCount = Object.entries(adaptiveProgress || {}).reduce(
+    (sum, [key, item]) =>
+      key === '_history' ? sum : sum + (Number(item?.drillsCompleted) || (item ? 1 : 0)),
+    0
+  );
+
+  const recoveredWeakKeysCount = Object.entries(adaptiveProgress || {}).filter(
+    ([key, item]) => key !== '_history' && (item?.bestAccuracy || 0) >= 90 && (item?.drillsCompleted || 0) >= 1
+  ).length;
+
+  const revisionsCompleted = Number(revisionSchedule?.completedRevisionsCount) || 0;
+
+  const liveAnimal = getCurrentAnimalRank(sessions);
+  const storedRank = getAnimalRankById(animalRankState?.highestRankId);
+  const animalRankTier = Math.max(liveAnimal.rank?.tier || 0, storedRank?.tier || 0);
+
+  const monthlyBadgesTotal = Object.values(monthlyBadgesState?.earnedByMonth || {}).reduce(
+    (sum, monthMap) => sum + (monthMap && typeof monthMap === 'object' ? Object.keys(monthMap).length : 0),
     0
   );
 
   const safeGames = Array.isArray(gameHistory) ? gameHistory : [];
   const bestGameScore = safeGames.reduce((m, g) => Math.max(m, Number(g?.score) || 0), 0);
   const distinctGamesPlayed = new Set(safeGames.map((g) => g?.gameId).filter(Boolean)).size;
+  const gameWinsCount = safeGames.filter((g) => g?.passed !== false && !g?.failedSurvival).length;
+  const bossDefeats = safeGames.filter(
+    (g) => g?.gameId === 'typing-boss-battle' && g?.passed !== false && !g?.failedSurvival
+  ).length;
+  const dungeonClears = safeGames.filter(
+    (g) => g?.gameId === 'keyboard-dungeon' && g?.passed !== false && !g?.failedSurvival
+  ).length;
+  const defenseBestWave = safeGames
+    .filter((g) => g?.gameId === 'falling-word-defense')
+    .reduce((m, g) => Math.max(m, Number(g?.waveReached) || (g?.passed ? 3 : 0)), 0);
+  const raceFirstPlaceWins = safeGames.filter(
+    (g) => g?.gameId === 'space-typing-race' && g?.placement === 1
+  ).length;
 
   return {
     totalSessions: sessions.length,
@@ -154,9 +190,19 @@ export function buildAchievementContext({
     hasNightOwlSession,
     hasFlawlessSession,
     adaptiveDrillsCount,
+    recoveredWeakKeysCount,
+    revisionsCompleted,
+    animalRankTier,
+    bestConsistencyPct,
+    monthlyBadgesTotal,
     gameRunsCount: safeGames.length,
     bestGameScore,
     distinctGamesPlayed,
+    gameWinsCount,
+    bossDefeats,
+    dungeonClears,
+    defenseBestWave,
+    raceFirstPlaceWins,
     beatPersonalBestCount: flags.beatPersonalBestCount || 0,
     hasBigComeback: Boolean(flags.hasBigComeback),
     hasNoBackspaceSession: Boolean(flags.hasNoBackspaceSession),

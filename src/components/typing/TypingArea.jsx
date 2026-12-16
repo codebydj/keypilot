@@ -115,12 +115,15 @@ export function TypingArea({
     inputRef.current?.focus({ preventScroll: true });
   };
 
-  // Keep active character scrolled clear of mobile virtual keyboards
+  // Keep active character centered in the 3-line typing window during runs
   useEffect(() => {
     if (status === 'running' && currentCharRef.current) {
-      currentCharRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      currentCharRef.current.scrollIntoView({
+        block: compact ? 'center' : 'nearest',
+        behavior: smoothCaret ? 'smooth' : 'auto',
+      });
     }
-  }, [typedText.length, status]);
+  }, [typedText.length, status, compact, smoothCaret]);
 
   // Fallback for mobile virtual keyboards that emit onChange without printable e.key
   const handleMobileInputChange = (e) => {
@@ -235,13 +238,17 @@ export function TypingArea({
 
       {/* Character-by-character passage display */}
       <div
-        className={`font-mono-typing leading-relaxed tracking-wide break-words ${
-          compact ? 'flex-1 min-h-0 overflow-y-auto pr-1' : ''
+        className={`font-mono-typing kp-scroll-thin break-words ${
+          compact ? 'overflow-y-auto pr-1.5 my-auto' : ''
         } ${preserveWhitespace ? 'whitespace-pre-wrap' : ''}`}
         style={{
-          fontSize: `${preserveWhitespace ? Math.max(16, textSizePx - 4) : textSizePx}px`,
-          lineHeight: 1.48,
+          fontSize: `clamp(18px, 4.3vw, ${preserveWhitespace ? Math.max(16, textSizePx - 4) : textSizePx}px)`,
+          lineHeight: 1.65,
+          letterSpacing: '0.03em',
+          wordSpacing: '0.06em',
+          maxHeight: compact ? 'calc(1.65em * 3 + 0.75rem)' : undefined,
         }}
+        data-typing-layout={compact ? 'three-line' : 'standard'}
         aria-label="Typing passage"
       >
         {passage.text.split('').map((char, index) => {
@@ -264,17 +271,19 @@ export function TypingArea({
             className += 'opacity-45';
             charStyle = { color: 'var(--kp-text-soft)' };
           } else if (isCorrect) {
+            className += 'font-medium';
             charStyle = { color: 'var(--kp-typing-correct)' };
           } else if (isIncorrect) {
-            className += 'rounded-xs underline decoration-wavy decoration-2';
+            className += 'rounded-xs underline decoration-wavy decoration-2 font-semibold';
             charStyle = {
               color: 'var(--kp-typing-incorrect)',
               backgroundColor: 'var(--kp-typing-incorrect-bg)',
             };
           } else if (isCurrent) {
-            className += `${caretClass}${smoothCaret ? ' kp-caret-smooth' : ''} font-semibold`;
+            className += `${caretClass}${smoothCaret ? ' kp-caret-smooth' : ''} font-bold px-[1px] rounded-xs`;
+            charStyle = caretStyle === 'block' ? undefined : { color: 'var(--kp-text)' };
           } else {
-            className += 'opacity-65';
+            charStyle = { color: 'color-mix(in srgb, var(--kp-text) 78%, transparent)' };
           }
 
           let displayChar = char;
@@ -313,6 +322,16 @@ export function TypingArea({
           Start typing the highlighted character above — the timer begins on your first keystroke.
         </p>
       )}
+
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {status === 'paused'
+          ? 'Typing session paused. Press Escape or Resume to continue.'
+          : status === 'completed'
+            ? 'Typing session completed.'
+            : !isFocused
+              ? 'Typing input unfocused. Activate to type.'
+              : ''}
+      </div>
 
       {/* Paused Overlay */}
       {status === 'paused' && (

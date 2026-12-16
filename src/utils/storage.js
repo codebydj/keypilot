@@ -8,6 +8,18 @@ import {
 } from './timingMetrics.js';
 import { DEFAULT_ANIMAL_RANK_STATE } from './animalRank.js';
 import { DEFAULT_MONTHLY_BADGES_STATE } from './gamification/monthlyBadgeEngine.js';
+import { DEFAULT_GAME_PROGRESS, normalizeGameProgress } from './games/gameProgress.js';
+import {
+  DEFAULT_CURRICULUM_META,
+  normalizeCurriculumMeta,
+  migrateLegacyCurriculumState,
+} from './curriculumMigration.js';
+import {
+  DEFAULT_REVISION_SCHEDULE,
+  normalizeRevisionSchedule,
+  recordRevisionOutcome,
+} from './revisionScheduler.js';
+import { TOTAL_CURRICULUM_STAGES } from '../data/curriculum/sections.js';
 import { isReducedDataPreferred } from './artworkPolicy.js';
 
 export const SESSION_IDB_THRESHOLD = 500;
@@ -42,6 +54,7 @@ const KEYS = {
   STAGE_PROGRESS: 'keypilot_stage_progress',
   STAGE_ATTEMPTS: 'keypilot_stage_attempts',
   STAGE_UNLOCKS: 'keypilot_stage_unlocks',
+  CURRICULUM_META: 'keypilot_curriculum_meta',
   GAMIFICATION_PROFILE: 'keypilot_gamification_profile',
   XP_TRANSACTIONS: 'keypilot_xp_transactions',
   ACHIEVEMENTS: 'keypilot_achievements',
@@ -50,10 +63,12 @@ const KEYS = {
   SOUND_SETTINGS: 'keypilot_sound_settings',
   MISTAKE_HISTORY: 'keypilot_mistake_history',
   GAME_HISTORY: 'keypilot_game_history',
+  GAME_PROGRESS: 'keypilot_game_progress',
   LAST_RESULT: 'keypilot_last_result',
   QUICK_TEST_INTRO_SEEN: 'keypilot_quick_test_intro_seen',
   ANIMAL_RANK: 'keypilot_animal_rank',
   MONTHLY_BADGES: 'keypilot_monthly_badges',
+  REVISION_SCHEDULE: 'keypilot_revision_schedule',
 };
 
 export const DEFAULT_SETTINGS = {
@@ -82,6 +97,9 @@ export const DEFAULT_SETTINGS = {
   themeScheduleNightStart: '19:00',
   sfxCaptions: true,
   storyMode: false,
+  showCompanionBubbles: true,
+  companionMotion: true,
+  celebrationEffects: true,
   sidebarCollapsed: false,
   animalRankAnimations: true,
   animalRankSound: true,
@@ -889,7 +907,39 @@ export function getStageUnlocks() {
   return data && typeof data === 'object' && !Array.isArray(data) ? data : { 'stage-001': true };
 }
 
-export function saveStageAttemptAndProgress(stage, evaluation, metrics, attemptId = null) {
+export function getCurriculumMeta() {
+  const raw = safeReadJSON(KEYS.CURRICULUM_META, null);
+  return raw ? normalizeCurriculumMeta(raw) : { ...DEFAULT_CURRICULUM_META, curriculumVersion: 1, legacyStagesPreserved: [] };
+}
+
+export function saveCurriculumMeta(meta) {
+  const safe = normalizeCurriculumMeta(meta);
+  safeWriteJSON(KEYS.CURRICULUM_META, safe);
+  return safe;
+}
+
+export function ensureCurriculumMigrated() {
+  const rawMeta = safeReadJSON(KEYS.CURRICULUM_META, null);
+  const stageProgress = getStageProgress();
+  const stageUnlocks = getStageUnlocks();
+  const res = migrateLegacyCurriculumState({
+    stageProgress,
+    stageUnlocks,
+    curriculumMeta: rawMeta,
+  });
+
+  if (res.migrated) {
+    safeWriteJSON(KEYS.STAGE_PROGRESS, res.stageProgress);
+    safeWriteJSON(KEYS.STAGE_UNLOCKS, res.stageUnlocks);
+    safeWriteJSON(KEYS.CURRICULUM_META, res.curriculumMeta);
+  } else if (!rawMeta) {
+    safeWriteJSON(KEYS.CURRICULUM_META, res.curriculumMeta);
+  }
+
+  return res;
+}
+
+export function saveStageAttemptAndProgress(stage, evaluation, metrics, attemptId = null, extra = {}) {
   const attemptsAll = getStageAttempts();
   const prevAttempts = attemptsAll[stage.id] || [];
   if (attemptId && prevAttempts.some((a) => a?.attemptId === attemptId)) {
@@ -909,6 +959,7 @@ export function saveStageAttemptAndProgress(stage, evaluation, metrics, attemptI
     stars: evaluation.stars,
     passed: evaluation.passed,
     elapsedSeconds: metrics.elapsedSeconds,
+    ...(Array.isArray(extra?.exerciseResults) ? { exerciseResults: extra.exerciseResults } : {}),
     timestamp,
   };
 
@@ -932,13 +983,15 @@ export function saveStageAttemptAndProgress(stage, evaluation, metrics, attemptI
         bestAccuracy: Math.max(prevProg.bestAccuracy || 0, metrics.accuracy),
         bestScore: Math.max(prevProg.bestScore || 0, evaluation.score),
         stars: Math.max(prevProg.stars || 0, evaluation.stars),
+        masteredInV2: true,
+        ...(prevProg.legacyCompleted ? { legacyCompleted: true } : {}),
         completedAt: timestamp,
       },
     };
     safeWriteJSON(KEYS.STAGE_PROGRESS, nextProgress);
 
     const nextStageNum = stage.stageNumber + 1;
-    if (nextStageNum <= 600) {
+    if (nextStageNum <= TOTAL_CURRICULUM_STAGES) {
       const nextStageId = `stage-${String(nextStageNum).padStart(3, '0')}`;
       nextUnlocks = { ...nextUnlocks, [nextStageId]: true };
       safeWriteJSON(KEYS.STAGE_UNLOCKS, nextUnlocks);
@@ -993,6 +1046,9 @@ export const DEFAULT_SOUND_SETTINGS = {
   schemaVersion: 1,
   enabled: true,
   muted: false,
+  focusSoundEnabled: true,
+  ambientSoundEnabled: false,
+  ambientSoundVolume: 0.25,
   masterVolume: 0.7,
   keyboardVolume: 0.5,
   uiVolume: 0.6,
@@ -1070,9 +1126,10 @@ export function getInventoryState() {
     return {
       schemaVersion: 1,
       equippedTitleId: data.equippedTitleId || 'title-cadet',
+      equippedItemId: data.equippedItemId || 'item-wing-badge',
     };
   }
-  return { schemaVersion: 1, equippedTitleId: 'title-cadet' };
+  return { schemaVersion: 1, equippedTitleId: 'title-cadet', equippedItemId: 'item-wing-badge' };
 }
 
 export function saveInventoryState(state) {
@@ -1124,9 +1181,23 @@ export function getGameHistory() {
 
 export function saveGameRun(run) {
   const list = getGameHistory();
-  const next = [run, ...list].slice(0, 100);
+  if (run?.id && list.some((r) => r?.id === run.id)) {
+    return list;
+  }
+  const next = [run, ...list].slice(0, 200);
   safeWriteJSON(KEYS.GAME_HISTORY, next);
   return next;
+}
+
+export function getGameProgress() {
+  const raw = safeReadJSON(KEYS.GAME_PROGRESS, null);
+  return raw ? normalizeGameProgress(raw) : { ...DEFAULT_GAME_PROGRESS, unlockedChallenges: {}, weeklyGoals: {}, dailyCompletedDates: {} };
+}
+
+export function saveGameProgress(nextState) {
+  const safe = normalizeGameProgress(nextState);
+  safeWriteJSON(KEYS.GAME_PROGRESS, safe);
+  return safe;
 }
 
 export function getTimingStats() {
@@ -1243,6 +1314,24 @@ export function saveMonthlyBadgesState(nextState) {
   };
   safeWriteJSON(KEYS.MONTHLY_BADGES, safe);
   return safe;
+}
+
+export function getRevisionSchedule() {
+  const raw = safeReadJSON(KEYS.REVISION_SCHEDULE, null);
+  if (!raw) return { ...DEFAULT_REVISION_SCHEDULE, items: {} };
+  return normalizeRevisionSchedule(raw);
+}
+
+export function saveRevisionSchedule(nextSchedule) {
+  const normalized = normalizeRevisionSchedule(nextSchedule);
+  safeWriteJSON(KEYS.REVISION_SCHEDULE, normalized);
+  return normalized;
+}
+
+export function recordRevisionDrillOutcome({ targets = [], accuracy = 90, passed = true, nowMs = Date.now() } = {}) {
+  const cur = getRevisionSchedule();
+  const next = recordRevisionOutcome(cur, { targets, accuracy, passed, nowMs });
+  return saveRevisionSchedule(next);
 }
 
 export { KEYS };
