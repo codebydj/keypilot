@@ -12,11 +12,12 @@ import {
   computeRecommendedStage,
 } from '../src/utils/lessonPresentation.js';
 
-test('6E.7 preserves all 600 Academy stages, 12 sections, and 36 classic lessons across 6 categories', () => {
-  assert.equal(ALL_STAGES.length, 600);
+test('6E.7 preserves all 684 Academy stages, 12 sections, and 36 classic lessons across 6 categories', () => {
+  assert.equal(ALL_STAGES.length, 684);
   assert.equal(CURRICULUM_SECTIONS.length, 12);
   assert.equal(ALL_STAGES[0].id, 'stage-001');
   assert.equal(ALL_STAGES[599].id, 'stage-600');
+  assert.equal(ALL_STAGES[683].id, 'stage-684');
 
   assert.equal(ALL_LESSONS.length, 36);
   assert.equal(LESSON_CATEGORIES.length, 6);

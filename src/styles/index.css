@@ -685,8 +685,10 @@ dialog.kp-modal:modal {
   border: 0;
   padding: 0;
   background: transparent;
-  max-width: calc(100dvw - 2rem);
+  width: min(calc(100dvw - 1.5rem), var(--kp-modal-max, 30rem));
+  max-width: calc(100dvw - 1.5rem);
   max-height: calc(100dvh - 2rem);
+  overflow: visible;
 }
 
 dialog.kp-modal::backdrop {
@@ -709,7 +711,9 @@ dialog.kp-modal::backdrop {
 
 .kp-caret {
   border-bottom: 3px solid var(--kp-accent);
-  border-radius: 2px;
+  border-radius: 3px;
+  background-color: color-mix(in srgb, var(--kp-accent) 18%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--kp-accent) 28%, transparent);
   animation: kp-caret-blink 1s steps(1, end) infinite;
 }
 
@@ -914,6 +918,88 @@ dialog.kp-modal::backdrop {
   animation: kp-float-gentle 3.4s ease-in-out infinite;
 }
 
+/* Subtle transform/opacity character motion effects (GPU-only, zero CLS) */
+@keyframes kp-char-breathe-kf {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-1.5px) scale(1.016); }
+}
+
+@keyframes kp-char-float-kf {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes kp-char-think-kf {
+  0%, 100% { transform: rotate(-1.2deg) translateY(0px); }
+  50% { transform: rotate(1.2deg) translateY(-1.5px); }
+}
+
+@keyframes kp-char-celebrate-kf {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  40% { transform: translateY(-7px) scale(1.035); }
+  70% { transform: translateY(0px) scale(0.99); }
+}
+
+@keyframes kp-char-enter-kf {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0px); }
+}
+
+.kp-char-breathe {
+  transform-origin: bottom center;
+  animation: kp-char-breathe-kf 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.kp-char-float {
+  transform-origin: bottom center;
+  animation: kp-char-float-kf 3.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.kp-char-think {
+  transform-origin: bottom center;
+  animation: kp-char-think-kf 4.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.kp-char-celebrate {
+  transform-origin: bottom center;
+  animation: kp-char-celebrate-kf 0.65s cubic-bezier(0.22, 1, 0.36, 1) 2 both;
+  will-change: transform;
+}
+
+.kp-char-enter {
+  animation: kp-char-enter-kf 260ms var(--kp-ease-out) both;
+}
+
+@media (pointer: fine) {
+  .kp-char-hover {
+    transition: transform 220ms var(--kp-ease-out);
+  }
+  .kp-char-hover:hover {
+    transform: translateY(-2px) scale(1.02);
+  }
+}
+
+.kp-scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--kp-border-strong) transparent;
+}
+
+.kp-scroll-thin::-webkit-scrollbar {
+  height: 5px;
+}
+
+.kp-scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.kp-scroll-thin::-webkit-scrollbar-thumb {
+  background-color: var(--kp-border-strong);
+  border-radius: 9999px;
+}
+
 /* Fast DOM-driven VirtualKeyboard states (no Framer Motion / no per-keystroke React state) */
 .kp-vkey {
   transition: transform var(--kp-dur-fast) var(--kp-ease-out), opacity var(--kp-dur-fast) ease;
@@ -1017,6 +1103,15 @@ dialog.kp-modal::backdrop {
   animation: kp-expr-fade-kf 180ms ease-out;
 }
 
+:root[data-motion="reduced"] .kp-char-breathe,
+:root[data-motion="reduced"] .kp-char-float,
+:root[data-motion="reduced"] .kp-char-think,
+:root[data-motion="reduced"] .kp-char-celebrate,
+:root[data-motion="off"] .kp-char-breathe,
+:root[data-motion="off"] .kp-char-float,
+:root[data-motion="off"] .kp-char-think,
+:root[data-motion="off"] .kp-char-celebrate,
+:root[data-motion="off"] .kp-char-enter,
 :root[data-motion="off"] .kp-skeleton::after,
 :root[data-motion="off"] .kp-svg-draw,
 :root[data-motion="off"] .kp-cel-flash,
@@ -1027,4 +1122,16 @@ dialog.kp-modal::backdrop {
 :root[data-motion="off"] .kp-word-pop-active,
 :root[data-motion="off"] .kp-expr-fade {
   animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kp-char-breathe,
+  .kp-char-float,
+  .kp-char-think,
+  .kp-char-celebrate,
+  .kp-char-enter,
+  .kp-char-hover:hover {
+    animation: none !important;
+    transform: none !important;
+  }
 }

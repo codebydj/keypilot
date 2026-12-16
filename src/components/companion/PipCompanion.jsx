@@ -1,6 +1,7 @@
 import { RefreshCw } from 'lucide-react';
 import { Badge } from '../ui';
 import { CharacterDisplay } from './CharacterDisplay';
+import { MangaBubble } from './MangaBubble';
 
 const PIP_EXPRESSION_LABELS = {
   idle: 'Practice Buddy',
@@ -19,6 +20,8 @@ export function PipCompanion({
   badgeText = null,
   size = 104,
   variant = 'auto',
+  bubbleVariant = 'thought',
+  animate = 'think',
   priority = false,
   decorativeArt = false,
   onNextTip = null,
@@ -31,25 +34,33 @@ export function PipCompanion({
     <div
       className={`kp-glass-panel rounded-2xl border p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 ${className}`}
     >
-      <div className="flex items-center gap-3 min-w-0 flex-1">
+      <div className="flex items-center gap-3.5 min-w-0 flex-1">
         <CharacterDisplay
           character={character}
           expression={expression}
           size={size}
           variant={variant}
+          animate={animate}
           priority={priority}
           decorative={decorativeArt}
           framed={false}
         />
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-extrabold">{title}</span>
-            <Badge>{label}</Badge>
-          </div>
-          {message && (
-            <p className="text-xs sm:text-sm leading-snug" style={{ color: 'var(--kp-text-muted)' }}>
+        <div className="min-w-0 flex-1">
+          {message ? (
+            <MangaBubble
+              variant={bubbleVariant}
+              tailPosition="left"
+              speaker={title}
+              badge={label}
+              compact
+            >
               {message}
-            </p>
+            </MangaBubble>
+          ) : (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-extrabold">{title}</span>
+              <Badge>{label}</Badge>
+            </div>
           )}
         </div>
       </div>

@@ -21,6 +21,20 @@ const LEGACY_RENAMES = {
 
 const KB = 1024;
 
+const RASTER_EXT_RE = /\.(webp|png|jpe?g)$/i;
+
+export function normalizeArtFilename(filename) {
+  const stem = String(filename || '')
+    .replace(RASTER_EXT_RE, '')
+    .trim()
+    .toLowerCase()
+    .replace(/[_\s]+/g, '-')
+    .replace(/[^a-z0-9-]/g, '')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+  return stem ? `${stem}.webp` : '';
+}
+
 export const ART_BUDGETS = {
   hana: { maxHeight: 800, maxBytes: 150 * KB, thumbHeight: 256, thumbMaxBytes: 30 * KB, hasAlpha: true },
   pip: { maxHeight: 800, maxBytes: 150 * KB, thumbHeight: 256, thumbMaxBytes: 30 * KB, hasAlpha: true },
@@ -29,6 +43,8 @@ export const ART_BUDGETS = {
   banners: { width: 1600, height: 400, maxBytes: 120 * KB, hasAlpha: false },
   spot: { maxEdge: 512, maxBytes: 60 * KB, hasAlpha: true },
   stickers: { maxEdge: 512, maxBytes: 60 * KB, hasAlpha: true },
+  games: { width: 800, height: 450, maxBytes: 120 * KB, smWidth: 400, smHeight: 225, smMaxBytes: 35 * KB, hasAlpha: false },
+  rewards: { maxEdge: 512, maxBytes: 60 * KB, thumbHeight: 192, thumbMaxBytes: 25 * KB, hasAlpha: true },
 };
 
 const PENDING_CHARACTER_SLOTS = [
@@ -41,25 +57,42 @@ const PENDING_CHARACTER_SLOTS = [
 ];
 
 const SCENE_LABELS = {
+  'arcade-world': 'Arcade World Parlor',
   'cyber-city': 'Cyber City Alley',
+  'dojo-zen': 'Zen Typing Dojo',
   'meadow-hill': 'Spring Meadow Hill',
   'mecha-hangar': 'Mecha Docking Hangar',
   'moonlit-shrine': 'Moonlit Torii Shrine',
+  'programmer-room': 'Programmer Training Room',
   'rainy-cafe': 'Rainy Night Café',
   'retro-classroom': 'Retro ’90s Classroom',
   'sakura-day': 'Sakura Academy Courtyard',
   'sakura-night': 'Sakura Blossom Night',
   'space-academy': 'Orbital Space Academy',
+  'starlight-bridge': 'Starlight Orbital Bridge',
   'sunset-rooftop': 'Shonen Sunset Rooftop',
+  'victory-arena': 'Victory Sky Arena',
 };
 
 const BANNER_LABELS = {
+  'banner-arcade': 'Arcade Challenge Banner',
+  'banner-aurora': 'Aurora Chapter Banner',
   'banner-dawn': 'Dawn Chapter Banner',
   'banner-day': 'Daylight Chapter Banner',
-  'banner-sunset': 'Sunset Chapter Banner',
   'banner-night': 'Night Chapter Banner',
+  'banner-programmer': 'Programmer Studio Banner',
   'banner-stars': 'Starlight Chapter Banner',
-  'banner-aurora': 'Aurora Chapter Banner',
+  'banner-sunset': 'Sunset Chapter Banner',
+  'banner-victory': 'Victory Celebration Banner',
+};
+
+const GAME_LABELS = {
+  'space-typing-race': 'Space Typing Race Key Art',
+  'falling-word-defense': 'Falling-Word Defense Key Art',
+  'typing-boss-battle': 'Typing Boss Battle Key Art',
+  'keyboard-dungeon': 'Keyboard Dungeon Key Art',
+  'word-survival': 'Word Survival Key Art',
+  'digital-treasure-hunt': 'Digital Treasure Hunt Key Art',
 };
 
 function ensureDir(dirPath) {
@@ -107,13 +140,15 @@ function normalizeAndBackupOriginals() {
     ensureDir(bakCatDir);
 
     const files = fs.readdirSync(srcCatDir).filter(
-      (f) => f.endsWith('.webp') && !f.endsWith('-thumb.webp') && !f.endsWith('-sm.webp')
+      (f) => RASTER_EXT_RE.test(f) && !f.endsWith('-thumb.webp') && !f.endsWith('-sm.webp')
     );
 
     for (const file of files) {
+      const normalized = normalizeArtFilename(file);
       const pubFile = path.join(srcCatDir, file);
       const bakFile = path.join(bakCatDir, file);
-      if (!fs.existsSync(bakFile)) {
+      const bakNormFile = normalized ? path.join(bakCatDir, normalized) : bakFile;
+      if (!fs.existsSync(bakFile) && !fs.existsSync(bakNormFile)) {
         fs.copyFileSync(pubFile, bakFile);
       }
     }
@@ -206,7 +241,7 @@ async function encodeWithinBudget({
   return chosen;
 }
 
-function getLogicalId(category, filename) {
+export function getLogicalId(category, filename) {
   const stem = filename.replace(/\.webp$/i, '');
   if (category === 'hana') return `hana.${stem}`;
   if (category === 'pip') return `pip.${stem.replace(/^pip-/, '')}`;
@@ -218,13 +253,16 @@ function getLogicalId(category, filename) {
   if (category === 'banners') return `banner.${stem.replace(/^banner-/, '')}`;
   if (category === 'spot') return `spot.${stem.replace(/^spot-/, '')}`;
   if (category === 'stickers') return `sticker.${stem.replace(/^sticker-/, '')}`;
+  if (category === 'games') return `game.${stem}`;
+  if (category === 'rewards') return `reward.${stem}`;
   return `${category}.${stem}`;
 }
 
-function getHumanLabel(category, filename) {
+export function getHumanLabel(category, filename) {
   const stem = filename.replace(/\.webp$/i, '');
   if (category === 'scenes' && SCENE_LABELS[stem]) return SCENE_LABELS[stem];
   if (category === 'banners' && BANNER_LABELS[stem]) return BANNER_LABELS[stem];
+  if (category === 'games' && GAME_LABELS[stem]) return GAME_LABELS[stem];
   return stem
     .split('-')
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
@@ -248,12 +286,14 @@ async function run() {
 
     const files = fs
       .readdirSync(bakDir)
-      .filter((f) => f.endsWith('.webp'))
+      .filter((f) => RASTER_EXT_RE.test(f))
       .sort();
 
-    for (const file of files) {
-      const sourcePath = path.join(bakDir, file);
-      const targetPath = path.join(pubDir, file);
+    for (const sourceFile of files) {
+      const normalizedFile = normalizeArtFilename(sourceFile);
+      if (!normalizedFile) continue;
+      const sourcePath = path.join(bakDir, sourceFile);
+      const targetPath = path.join(pubDir, normalizedFile);
       const sourceSize = fs.statSync(sourcePath).size;
       totalSourceBytes += sourceSize;
 
@@ -278,7 +318,14 @@ async function run() {
           { width: 1120, height: 280, fit: 'cover', position: 'centre' },
         ];
         mainQualitySteps = [80, 76, 73, 70];
-      } else if (category === 'spot' || category === 'stickers') {
+      } else if (category === 'games') {
+        mainResizeSteps = [
+          { width: 800, height: 450, fit: 'cover', position: 'centre' },
+          { width: 720, height: 405, fit: 'cover', position: 'centre' },
+          { width: 640, height: 360, fit: 'cover', position: 'centre' },
+        ];
+        mainQualitySteps = [82, 78, 74, 70];
+      } else if (category === 'spot' || category === 'stickers' || category === 'rewards') {
         mainResizeSteps = [
           { width: 512, height: 512, fit: 'inside', withoutEnlargement: true },
           { width: 460, height: 460, fit: 'inside', withoutEnlargement: true },
@@ -309,11 +356,11 @@ async function run() {
 
       if (mainOut.downscaled) {
         downscaledNotes.push(
-          `${category}/${file}: ${meta.width}x${meta.height} -> ${mainOut.width}x${mainOut.height} at q=${mainOut.quality} (${(mainOut.byteSize / KB).toFixed(1)} KB)`
+          `${category}/${normalizedFile}: ${meta.width}x${meta.height} -> ${mainOut.width}x${mainOut.height} at q=${mainOut.quality} (${(mainOut.byteSize / KB).toFixed(1)} KB)`
         );
       }
       if (mainOut.byteSize > cfg.maxBytes) {
-        budgetWarnings.push(`${category}/${file}: ${(mainOut.byteSize / KB).toFixed(1)} KB > ${(cfg.maxBytes / KB).toFixed(0)} KB`);
+        budgetWarnings.push(`${category}/${normalizedFile}: ${(mainOut.byteSize / KB).toFixed(1)} KB > ${(cfg.maxBytes / KB).toFixed(0)} KB`);
       }
 
       let thumbSrc = null;
@@ -322,7 +369,7 @@ async function run() {
       let thumbByteSize = null;
 
       if (cfg.thumbHeight) {
-        const thumbName = file.replace(/\.webp$/, '-thumb.webp');
+        const thumbName = normalizedFile.replace(/\.webp$/, '-thumb.webp');
         const thumbTarget = path.join(pubDir, thumbName);
         const thumbOut = await encodeWithinBudget({
           sourcePath,
@@ -354,14 +401,14 @@ async function run() {
       let smByteSize = null;
 
       if (cfg.smWidth) {
-        const smName = file.replace(/\.webp$/, '-sm.webp');
+        const smName = normalizedFile.replace(/\.webp$/, '-sm.webp');
         const smTarget = path.join(pubDir, smName);
         const smOut = await encodeWithinBudget({
           sourcePath,
           targetPath: smTarget,
           resizeSteps: [
             { width: cfg.smWidth, height: cfg.smHeight, fit: 'cover', position: 'centre' },
-            { width: 800, height: 450, fit: 'cover', position: 'centre' },
+            { width: Math.round(cfg.smWidth * 0.8), height: Math.round(cfg.smHeight * 0.8), fit: 'cover', position: 'centre' },
           ],
           qualitySteps: [80, 75, 70],
           maxBytes: cfg.smMaxBytes,
@@ -379,17 +426,17 @@ async function run() {
         }
       }
 
-      const id = getLogicalId(category, file);
+      const id = getLogicalId(category, normalizedFile);
       entries[id] = {
         id,
         category,
-        src: `/art/${category}/${file}`,
+        src: `/art/${category}/${normalizedFile}`,
         width: mainOut.width,
         height: mainOut.height,
         byteSize: mainOut.byteSize,
         placeholder,
         available: true,
-        label: getHumanLabel(category, file),
+        label: getHumanLabel(category, normalizedFile),
         ...(thumbSrc ? { thumbSrc, thumbWidth, thumbHeight, thumbByteSize } : {}),
         ...(smSrc ? { smSrc, smWidth, smHeight, smByteSize } : {}),
       };
@@ -488,7 +535,9 @@ export function getBannerIdForChapter(chapterNumber) {
   }
 }
 
-run().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  run().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

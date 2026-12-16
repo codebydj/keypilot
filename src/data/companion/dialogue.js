@@ -349,4 +349,178 @@ export function resolveDashboardHanaExpression({
   return 'idle';
 }
 
+export const MANGA_BUBBLE_LINES = {
+  thinking: [
+    () => "Hmm... let's master this key first!",
+    () => 'Keep your anchor fingers light on F and J.',
+    () => 'Picture the key position before reaching for it.',
+    () => 'One clean reach at a time builds real confidence.',
+  ],
+  encouragement: [
+    ({ latestWpm }) =>
+      latestWpm > 0 ? `You're getting faster! (${latestWpm} WPM)` : "You're getting faster!",
+    () => 'Smooth rhythm! Keep that steady flow going.',
+    () => 'Clean spacing and calm hands—looking sharp!',
+    () => 'Your muscle memory levels up with every run!',
+  ],
+  mistake: [
+    () => 'Careful! Try that key again.',
+    () => 'Ease the pace by 10% and accuracy bounces right back!',
+    () => 'No sweat—every slip teaches Telemetry what to drill.',
+    () => 'Re-center on the home row before the next sprint.',
+  ],
+  lesson_complete: [
+    () => 'Sugoi! Another lesson cleared!',
+    () => 'Nice finish! That finger pattern is clicking now.',
+    () => 'Stage cleared! Ready to chase even higher stars?',
+    () => 'Another checkpoint logged cleanly in your Academy flight book!',
+  ],
+  weak_key: [
+    ({ weakestKey }) =>
+      weakestKey
+        ? `Let's give "${weakestKey.toUpperCase()}" some focused attention!`
+        : "Let's give this key some attention.",
+    () => 'Ten minutes on tricky keys unlocks smoother flow everywhere.',
+    () => 'Targeted drills turn orange keys bright green!',
+    () => 'Slow precision first—your fingers will speed up on their own.',
+  ],
+  achievement: [
+    () => 'You did it! Shiny new badge unlocked!',
+    () => 'Milestone captured—check out your growing trophy case!',
+    () => 'Awesome dedication! Every badge tells your progress story.',
+    () => 'Another rare medal added to your KeyPilot logbook!',
+  ],
+  daily_mission: [
+    ({ remainingMissions }) =>
+      remainingMissions === 1
+        ? 'One more mission to go!'
+        : remainingMissions > 1
+        ? `${remainingMissions} missions left for bonus XP today!`
+        : 'All daily missions cleared—great consistency!',
+    () => 'Daily missions award easy bonus XP while warming up!',
+    () => 'Clear today’s challenges to keep your streak glowing!',
+  ],
+  idle: [
+    () => 'Ready for another challenge?',
+    () => 'Stretch your wrists lightly and pick a warm-up!',
+    () => 'Five mindful minutes beat a rushed marathon.',
+    () => 'Which flight shall we launch next?',
+  ],
+  focus: [
+    () => "Concentrate. You've got this!",
+    () => 'Eyes forward on the next word—let muscle memory work.',
+    () => 'Deep breath. Steady cadence from start to finish!',
+  ],
+  rank_progress: [
+    ({ qualifyingWpm }) =>
+      qualifyingWpm > 0
+        ? `Your skills are evolving! (${qualifyingWpm} WPM verified)`
+        : 'Your skills are evolving!',
+    () => 'Smooth accuracy unlocks the next speed rank fast!',
+    () => 'Climb toward the next animal speed tier one test at a time!',
+  ],
+  games: [
+    () => 'Arcade time! Chase a clean combo streak!',
+    () => 'Build speed while keeping errors near zero!',
+    () => 'Ready for a quick typing arcade sprint?',
+  ],
+  game_victory: [
+    ({ wpm, accuracy }) =>
+      wpm > 0
+        ? `Victory! Clocked ${wpm} WPM at ${accuracy}% accuracy in the arcade!`
+        : 'Arcade victory! Crisp reflexes and smooth rhythm!',
+    () => 'High-combo clear! Your fingers handled that sprint effortlessly.',
+    () => 'Boss-level focus! Check your Recent Game History for that score.',
+  ],
+  game_failure: [
+    () => 'Close run! Catch your breath, reset on F and J, and strike back!',
+    () => 'Tricky streak broke—ease off 10% speed on tricky keys and try again!',
+    () => 'Good practice pressure! Every arcade run builds faster recovery.',
+  ],
+};
+
+export const MOCHI_ANALYTICS_DIALOGUE = {
+  no_data: [
+    () => 'Once you log your first test or lesson, I will chart real WPM, accuracy, and consistency trends right here.',
+    () => 'No fabricated metrics here—complete one quick practice run to unlock telemetry charts.',
+  ],
+  with_data: [
+    ({ avgWpm, avgAccuracy, sessionsCount }) =>
+      `Across ${sessionsCount} recorded sessions, your baseline averages ${avgWpm} WPM at ${avgAccuracy}% accuracy.`,
+    ({ avgAccuracy }) =>
+      avgAccuracy >= 95
+        ? 'Your 95%+ accuracy curve is an ideal launchpad—speed climbs naturally from clean consistency.'
+        : 'Targeting a gentle +2% accuracy lift over your next few sessions will cut Backspace delays sharply.',
+    ({ weakestKey }) =>
+      weakestKey
+        ? `Cross-check "${weakestKey.toUpperCase()}" in Weak Keys—isolating slow reaches improves overall WPM fastest.`
+        : 'Keep alternating short warm-ups and longer paragraphs to smooth your 30-day trendline.',
+  ],
+};
+
+export const YUKI_LESSONS_DIALOGUE = {
+  classic_intro: [
+    ({ completedLessons, totalLessons }) =>
+      `Classic Track (${completedLessons}/${totalLessons}): master one keyboard row at a time from Home anchors to full symbols.`,
+    () => 'Notice how each category progresses systematically: single keys, repeated patterns, real words, sentences, and mastery tests.',
+    () => 'Replaying earlier Classic rows sharpens muscle memory without changing your Academy chapter unlocks.',
+  ],
+  starter_passages: [
+    () => 'Curated prose and computer-science code packs wait in Custom Passages whenever you want real-world variety.',
+  ],
+};
+
+export function pickMochiDialogue(context = {}, rotationStep = 0) {
+  const hasData = (context.sessionsCount || 0) > 0;
+  const pool = hasData ? MOCHI_ANALYTICS_DIALOGUE.with_data : MOCHI_ANALYTICS_DIALOGUE.no_data;
+  const idx = computeSeedIndex(
+    pool.length,
+    `mochi:${context.sessionsCount || 0}:${context.avgWpm || 0}`,
+    rotationStep
+  );
+  return pool[idx](context);
+}
+
+export function pickYukiDialogue(context = {}, rotationStep = 0) {
+  const pool = YUKI_LESSONS_DIALOGUE.classic_intro;
+  const idx = computeSeedIndex(
+    pool.length,
+    `yuki:${context.completedLessons || 0}`,
+    rotationStep
+  );
+  return pool[idx](context);
+}
+
+export function resolveMangaBubbleVariant(situation, expression = '') {
+  if (situation === 'thinking' || situation === 'weak_key') return 'thought';
+  if (situation === 'mistake' || situation === 'game_failure') return 'warning';
+  if (situation === 'achievement' || situation === 'lesson_complete' || situation === 'game_victory') {
+    return 'celebration';
+  }
+  if (situation === 'daily_mission' || situation === 'motivation' || situation === 'rank_progress') {
+    return 'motivation';
+  }
+  if (situation === 'teaching' || situation === 'analytics') return 'teaching';
+  if (expression === 'surprised') return 'surprise';
+  if (situation === 'idle' && (expression === 'sleepy' || expression === 'worried')) {
+    return 'thought';
+  }
+  return 'speech';
+}
+
+export function pickMangaBubble({
+  situation = 'idle',
+  context = {},
+  lastMessage = '',
+  rotationStep = 0,
+} = {}) {
+  const pool = MANGA_BUBBLE_LINES[situation] || MANGA_BUBBLE_LINES.idle;
+  const rendered = pool.map((entry) => (typeof entry === 'function' ? entry(context) : entry));
+  const filtered = lastMessage ? rendered.filter((line) => line !== lastMessage) : rendered;
+  const candidates = filtered.length > 0 ? filtered : rendered;
+  const seed = `${situation}:${context.seed || context.stageNumber || context.weakestKey || context.dateKey || 0}`;
+  const idx = computeSeedIndex(candidates.length, seed, rotationStep);
+  return candidates[idx];
+}
+
 

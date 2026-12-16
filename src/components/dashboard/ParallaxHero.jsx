@@ -143,7 +143,7 @@ export function ParallaxHero({
             }}
           >
             <BookOpen className="w-4 h-4" aria-hidden="true" />
-            600-Stage Academy
+            684-Stage Academy
           </button>
         </div>
       </div>

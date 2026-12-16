@@ -1,6 +1,7 @@
 import { memo, useState, useEffect, useCallback } from 'react';
-import { MessageCircle, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { CharacterDisplay } from './CharacterDisplay';
+import { MangaBubble } from './MangaBubble';
 import { Card, Badge } from '../ui';
 import {
   EXPRESSION_LABELS,
@@ -93,6 +94,7 @@ export function HanaPanel({
           expression={expression}
           size={136}
           variant="main"
+          animate="breathe"
           alt={`Hana companion showing ${expression} expression`}
         />
       </div>
@@ -120,24 +122,9 @@ export function HanaPanel({
         </div>
 
         {/* Speech Bubble */}
-        <div
-          className="rounded-2xl border-2 px-4 py-3 relative"
-          style={{
-            backgroundColor: 'var(--kp-bg-subtle)',
-            borderColor: 'var(--kp-border-strong)',
-          }}
-        >
-          <div className="flex items-start gap-2">
-            <MessageCircle
-              className="w-4 h-4 shrink-0 mt-0.5"
-              style={{ color: 'var(--kp-accent)' }}
-              aria-hidden="true"
-            />
-            <p className="text-xs sm:text-sm font-semibold leading-relaxed" style={{ color: 'var(--kp-text)' }}>
-              “{speech}”
-            </p>
-          </div>
-        </div>
+        <MangaBubble variant="speech" tailPosition="left" compact>
+          “{speech}”
+        </MangaBubble>
       </div>
     </Card>
   );

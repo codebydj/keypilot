@@ -1,6 +1,7 @@
 import { Badge, Card } from '../ui';
 import { EXPRESSION_LABELS } from '../../data/companion/dialogue';
 import { CharacterDisplay } from './CharacterDisplay';
+import { MangaBubble } from './MangaBubble';
 
 export function HanaCompanion({
   expression = 'idle',
@@ -9,6 +10,8 @@ export function HanaCompanion({
   badgeText = null,
   size = 'md',
   variant = 'auto',
+  bubbleVariant = 'speech',
+  animate = 'float',
   priority = false,
   decorativeArt = false,
   framed = false,
@@ -20,29 +23,30 @@ export function HanaCompanion({
 
   if (layout === 'inline') {
     return (
-      <div className={`flex items-center gap-3 min-w-0 ${className}`}>
+      <div className={`flex items-center gap-3.5 min-w-0 ${className}`}>
         <CharacterDisplay
           character="hana"
           expression={expression}
           size={size}
           variant={variant}
+          animate={animate}
           priority={priority}
           decorative={decorativeArt}
           framed={framed}
         />
-        <div className="min-w-0 flex-1 space-y-1">
-          {title && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-extrabold">{title}</span>
-              <Badge>{statusLabel}</Badge>
-            </div>
-          )}
-          {message && (
-            <p className="text-xs sm:text-sm leading-snug" style={{ color: 'var(--kp-text-muted)' }}>
+        {message && (
+          <div className="min-w-0 flex-1">
+            <MangaBubble
+              variant={bubbleVariant}
+              tailPosition="left"
+              speaker={title}
+              badge={statusLabel}
+              compact
+            >
               {message}
-            </p>
-          )}
-        </div>
+            </MangaBubble>
+          </div>
+        )}
         {action && <div className="shrink-0">{action}</div>}
       </div>
     );
@@ -80,25 +84,33 @@ export function HanaCompanion({
     <div
       className={`kp-glass-subtle rounded-2xl border p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-3.5 ${className}`}
     >
-      <div className="flex items-center gap-3 min-w-0 flex-1">
+      <div className="flex items-center gap-3.5 min-w-0 flex-1">
         <CharacterDisplay
           character="hana"
           expression={expression}
           size={size}
           variant={variant}
+          animate={animate}
           priority={priority}
           decorative={decorativeArt}
           framed={framed}
         />
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-extrabold">{title}</span>
-            <Badge>{statusLabel}</Badge>
-          </div>
-          {message && (
-            <p className="text-xs sm:text-sm font-medium leading-snug" style={{ color: 'var(--kp-text-muted)' }}>
+        <div className="min-w-0 flex-1">
+          {message ? (
+            <MangaBubble
+              variant={bubbleVariant}
+              tailPosition="left"
+              speaker={title}
+              badge={statusLabel}
+              compact
+            >
               {message}
-            </p>
+            </MangaBubble>
+          ) : (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-extrabold">{title}</span>
+              <Badge>{statusLabel}</Badge>
+            </div>
           )}
         </div>
       </div>

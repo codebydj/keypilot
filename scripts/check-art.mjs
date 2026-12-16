@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import sharp from 'sharp';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -10,14 +11,16 @@ const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const PUBLIC_ART_DIR = path.join(PUBLIC_DIR, 'art');
 
 const KB = 1024;
-const CATEGORY_BUDGETS = {
-  hana: { main: 150 * KB, thumb: 30 * KB },
-  pip: { main: 150 * KB, thumb: 30 * KB },
-  characters: { main: 150 * KB, thumb: 30 * KB },
-  scenes: { main: 250 * KB, sm: 90 * KB },
-  banners: { main: 120 * KB },
-  spot: { main: 60 * KB },
-  stickers: { main: 60 * KB },
+export const CATEGORY_BUDGETS = {
+  hana: { main: 150 * KB, thumb: 30 * KB, requireAlpha: true },
+  pip: { main: 150 * KB, thumb: 30 * KB, requireAlpha: true },
+  characters: { main: 150 * KB, thumb: 30 * KB, requireAlpha: true },
+  scenes: { main: 250 * KB, sm: 90 * KB, requireAlpha: false },
+  banners: { main: 120 * KB, requireAlpha: false },
+  spot: { main: 60 * KB, requireAlpha: true },
+  stickers: { main: 60 * KB, requireAlpha: true },
+  games: { main: 120 * KB, sm: 35 * KB, requireAlpha: false },
+  rewards: { main: 60 * KB, thumb: 25 * KB, requireAlpha: true },
 };
 
 const FORBIDDEN_FILENAMES = new Set([
@@ -61,6 +64,30 @@ function getThemeOptionIdsFromSource() {
   return ids;
 }
 
+async function validateRasterMetadata(fullPath, { id, label, expectedWidth, expectedHeight, requireAlpha }) {
+  try {
+    const meta = await sharp(fullPath).metadata();
+    if (meta.format !== 'webp') {
+      return `Manifest entry "${id}" (${label}) must be webp, got "${meta.format || 'unknown'}"`;
+    }
+    if (!meta.width || !meta.height) {
+      return `Manifest entry "${id}" (${label}) has invalid dimensions (${meta.width}x${meta.height})`;
+    }
+    if (expectedWidth && meta.width !== expectedWidth) {
+      return `Manifest entry "${id}" (${label}) width ${meta.width} != manifest width ${expectedWidth}`;
+    }
+    if (expectedHeight && meta.height !== expectedHeight) {
+      return `Manifest entry "${id}" (${label}) height ${meta.height} != manifest height ${expectedHeight}`;
+    }
+    if (requireAlpha && !meta.hasAlpha) {
+      return `Manifest entry "${id}" (${label}) requires transparency (alpha channel missing)`;
+    }
+    return null;
+  } catch (err) {
+    return `Manifest entry "${id}" (${label}) unreadable by sharp: ${err.message}`;
+  }
+}
+
 export async function verifyArtPipeline() {
   const manifestUrl = pathToFileURL(path.join(ROOT_DIR, 'src', 'data', 'art', 'artManifest.js')).href;
   const manifestMod = await import(manifestUrl);
@@ -69,6 +96,7 @@ export async function verifyArtPipeline() {
   const errors = [];
   let checkedManifestCount = 0;
   let checkedFilesCount = 0;
+  let alphaVerifiedCount = 0;
   let totalAssetBytes = 0;
 
   // 1. Validate every manifest entry
@@ -89,20 +117,41 @@ export async function verifyArtPipeline() {
     const mainCheck = checkExactCaseFileExists(entry.src);
     if (!mainCheck.ok) {
       errors.push(`Manifest entry "${id}": ${mainCheck.reason}`);
-    } else if (mainCheck.size > budget.main) {
-      errors.push(
-        `Manifest entry "${id}" (${entry.src}) is ${(mainCheck.size / KB).toFixed(1)} KB > ${(budget.main / KB).toFixed(0)} KB budget`
-      );
+    } else {
+      if (mainCheck.size > budget.main) {
+        errors.push(
+          `Manifest entry "${id}" (${entry.src}) is ${(mainCheck.size / KB).toFixed(1)} KB > ${(budget.main / KB).toFixed(0)} KB budget`
+        );
+      }
+      const metaErr = await validateRasterMetadata(mainCheck.fullPath, {
+        id,
+        label: 'main',
+        expectedWidth: entry.width,
+        expectedHeight: entry.height,
+        requireAlpha: budget.requireAlpha,
+      });
+      if (metaErr) errors.push(metaErr);
+      else if (budget.requireAlpha) alphaVerifiedCount += 1;
     }
 
     if (entry.thumbSrc) {
       const thumbCheck = checkExactCaseFileExists(entry.thumbSrc);
       if (!thumbCheck.ok) {
         errors.push(`Manifest entry "${id}" thumb: ${thumbCheck.reason}`);
-      } else if (budget.thumb && thumbCheck.size > budget.thumb) {
-        errors.push(
-          `Manifest entry "${id}" thumb (${entry.thumbSrc}) is ${(thumbCheck.size / KB).toFixed(1)} KB > ${(budget.thumb / KB).toFixed(0)} KB budget`
-        );
+      } else {
+        if (budget.thumb && thumbCheck.size > budget.thumb) {
+          errors.push(
+            `Manifest entry "${id}" thumb (${entry.thumbSrc}) is ${(thumbCheck.size / KB).toFixed(1)} KB > ${(budget.thumb / KB).toFixed(0)} KB budget`
+          );
+        }
+        const metaErr = await validateRasterMetadata(thumbCheck.fullPath, {
+          id,
+          label: 'thumb',
+          expectedWidth: entry.thumbWidth,
+          expectedHeight: entry.thumbHeight,
+          requireAlpha: budget.requireAlpha,
+        });
+        if (metaErr) errors.push(metaErr);
       }
     }
 
@@ -110,10 +159,20 @@ export async function verifyArtPipeline() {
       const smCheck = checkExactCaseFileExists(entry.smSrc);
       if (!smCheck.ok) {
         errors.push(`Manifest entry "${id}" -sm: ${smCheck.reason}`);
-      } else if (budget.sm && smCheck.size > budget.sm) {
-        errors.push(
-          `Manifest entry "${id}" -sm (${entry.smSrc}) is ${(smCheck.size / KB).toFixed(1)} KB > ${(budget.sm / KB).toFixed(0)} KB budget`
-        );
+      } else {
+        if (budget.sm && smCheck.size > budget.sm) {
+          errors.push(
+            `Manifest entry "${id}" -sm (${entry.smSrc}) is ${(smCheck.size / KB).toFixed(1)} KB > ${(budget.sm / KB).toFixed(0)} KB budget`
+          );
+        }
+        const metaErr = await validateRasterMetadata(smCheck.fullPath, {
+          id,
+          label: 'sm',
+          expectedWidth: entry.smWidth,
+          expectedHeight: entry.smHeight,
+          requireAlpha: false,
+        });
+        if (metaErr) errors.push(metaErr);
       }
     }
   }
@@ -183,6 +242,7 @@ export async function verifyArtPipeline() {
     errors,
     checkedManifestCount,
     checkedFilesCount,
+    alphaVerifiedCount,
     totalAssetBytes,
     themeCount: themeIds.length,
   };
@@ -199,7 +259,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
         process.exit(1);
       }
       console.log(
-        `Art check PASSED: ${result.checkedFilesCount} disk files, ${result.checkedManifestCount} manifest entries, ${result.themeCount} themes verified, total ${(result.totalAssetBytes / (1024 * 1024)).toFixed(2)} MB across public/art.`
+        `Art check PASSED: ${result.checkedFilesCount} disk files, ${result.checkedManifestCount} manifest entries, ${result.alphaVerifiedCount} transparent masters verified, ${result.themeCount} themes verified, total ${(result.totalAssetBytes / (1024 * 1024)).toFixed(2)} MB across public/art.`
       );
     })
     .catch((err) => {

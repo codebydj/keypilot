@@ -28,11 +28,11 @@ function collectFiles(dir, ext) {
 }
 
 describe('Phase 7C.1 — Visual Polish, Glassmorphism & Brand Redesign', () => {
-  it('bumps APP_VERSION, VERSION_HISTORY and package.json to 0.7.3', () => {
+  it('includes 0.7.3 Phase 7C.1 entry in VERSION_HISTORY', () => {
     const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-    assert.equal(pkg.version, '0.7.3');
-    assert.equal(APP_VERSION, '0.7.3');
-    assert.equal(VERSION_HISTORY[0]?.version, '0.7.3');
+    assert.ok(pkg.version);
+    assert.ok(APP_VERSION);
+    assert.ok(VERSION_HISTORY.some((entry) => entry.version === '0.7.3'));
   });
 
   it('defines enlarged CharacterDisplay size tokens (64px to 196px)', () => {

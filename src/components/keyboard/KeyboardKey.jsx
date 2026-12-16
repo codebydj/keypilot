@@ -6,6 +6,7 @@ export function KeyboardKey({
   buttonRef = null,
   isTarget = false,
   isShiftTarget = false,
+  isUpcomingTarget = false,
   showFingerColors = true,
   heatmapMode = false,
   heatmapType = 'accuracy',
@@ -39,6 +40,9 @@ export function KeyboardKey({
   if (isTarget || isShiftTarget) {
     borderColor = 'var(--kp-accent)';
     ringStyle = { outline: '2px solid var(--kp-accent)', outlineOffset: '1px' };
+  } else if (isUpcomingTarget) {
+    borderColor = 'var(--kp-border-strong)';
+    ringStyle = { outline: '1.5px dashed var(--kp-accent-blue)', outlineOffset: '0px' };
   }
 
   if (isSelected) {

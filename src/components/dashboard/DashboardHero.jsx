@@ -2,6 +2,8 @@ import { Play } from 'lucide-react';
 import { Card } from '../ui';
 import { SceneBackdrop } from '../art/SceneBackdrop';
 import { CharacterDisplay } from '../companion/CharacterDisplay';
+import { MangaBubble } from '../companion/MangaBubble';
+import { resolveMangaBubbleVariant } from '../../data/companion/dialogue';
 import { RankEmblem } from '../gamification/RankEmblem';
 import { XPProgressBar } from '../gamification/XPProgressBar';
 import { resolveCharacterMaxSize } from '../../utils/artworkPolicy';
@@ -39,9 +41,14 @@ export function DashboardHero({
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
             {hasProgress ? 'Welcome back!' : 'Welcome to KeyPilot'}
           </h1>
-          <p className="text-xs sm:text-sm leading-snug line-clamp-2 max-w-2xl" style={{ color: 'var(--kp-text-muted)' }}>
+          <MangaBubble
+            variant={resolveMangaBubbleVariant('idle', hanaExpression)}
+            tailPosition="right"
+            compact
+            className="max-w-2xl"
+          >
             {hanaMessage}
-          </p>
+          </MangaBubble>
           {reminderText && (
             <p className="text-[11px] font-bold truncate" style={{ color: 'var(--kp-accent)' }}>
               {reminderText}
@@ -57,6 +64,7 @@ export function DashboardHero({
             expression={hanaExpression}
             size={hanaSize}
             variant={compactPortrait ? 'thumb' : 'main'}
+            animate="auto"
             priority
             framed={false}
             className={`kp-expr-fade ${compactPortrait ? '' : '!h-[136px] sm:!h-[192px]'}`}

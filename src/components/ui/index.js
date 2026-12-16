@@ -7,3 +7,12 @@ export { IconButton } from './IconButton';
 export { Drawer } from './Drawer';
 export { Modal } from './Modal';
 export { Tooltip } from './Tooltip';
+export {
+  Skeleton,
+  DashboardSkeleton,
+  LessonsSkeleton,
+  AchievementsSkeleton,
+  AnalyticsSkeleton,
+  GamesSkeleton,
+  PAGE_SKELETONS,
+} from './Skeleton';

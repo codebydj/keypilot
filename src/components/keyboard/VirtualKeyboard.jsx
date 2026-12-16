@@ -9,6 +9,7 @@ import { FingerGuide } from './FingerGuide';
 
 export function VirtualKeyboard({
   nextChar = null,
+  upcomingChar = null,
   lastAttempt = null,
   showFingerColors = true,
   heatmapMode = false,
@@ -109,6 +110,9 @@ export function VirtualKeyboard({
   const guidance = nextChar ? getFingerGuidanceForChar(nextChar) : null;
   const targetKeyId = guidance?.keyObj?.id || null;
   const shiftKeyId = guidance?.shiftKeyId || null;
+  const upcomingGuidance =
+    upcomingChar && upcomingChar !== nextChar ? getFingerGuidanceForChar(upcomingChar) : null;
+  const upcomingKeyId = upcomingGuidance?.keyObj?.id || null;
 
   if (respectDisplaySetting) {
     if (settings.showOnScreenKeyboard === 'off') {
@@ -173,6 +177,7 @@ export function VirtualKeyboard({
                     keyObj={keyObj}
                     isTarget={!heatmapMode && targetKeyId === keyObj.id}
                     isShiftTarget={!heatmapMode && shiftKeyId === keyObj.id}
+                    isUpcomingTarget={!heatmapMode && upcomingKeyId === keyObj.id && upcomingKeyId !== targetKeyId}
                     showFingerColors={showFingerColors}
                     heatmapMode={heatmapMode}
                     heatmapType={heatmapType}

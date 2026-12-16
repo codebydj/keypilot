@@ -24,7 +24,7 @@ export function BannerStrip({
 
   return (
     <div
-      className={`group relative overflow-hidden rounded-2xl border ${heightClass} ${className}`}
+      className={`group relative overflow-hidden rounded-2xl border transition-shadow duration-200 ${heightClass} ${className}`}
       style={{
         borderColor: 'var(--kp-glass-border)',
         backgroundColor: 'var(--kp-bg-subtle)',
@@ -34,12 +34,12 @@ export function BannerStrip({
         id={bannerId}
         variant="main"
         decorative
-        className="absolute inset-0 w-full h-full object-cover object-center select-none transition-transform duration-300 group-hover:scale-[1.03]"
-        style={{ opacity: quiet ? 0.56 : 0.92 }}
+        className="absolute inset-0 w-full h-full object-cover object-center select-none transition-opacity duration-200 group-hover:opacity-95"
+        style={{ opacity: quiet ? 0.56 : 0.9 }}
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0"
+        className="absolute inset-0 transition-opacity duration-200 group-hover:opacity-90"
         style={{ background: scrimGradient }}
       />
       {children && (

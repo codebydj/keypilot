@@ -6,11 +6,17 @@ import { Art } from '../art/Art';
 import { GAME_DEFINITIONS } from '../../data/games/gameDefinitions';
 
 const GAME_META = {
+  'space-typing-race': { icon: Zap, difficulty: 'Race' },
+  'falling-word-defense': { icon: ShieldAlert, difficulty: 'Defense' },
+  'typing-boss-battle': { icon: Flame, difficulty: 'Boss' },
+  'keyboard-dungeon': { icon: Calendar, difficulty: 'Dungeon' },
   'speed-burst': { icon: Zap, difficulty: 'Fast' },
   'combo-mode': { icon: Flame, difficulty: 'Precision' },
   'daily-challenge': { icon: Calendar, difficulty: 'Daily' },
   'survival-mode': { icon: ShieldAlert, difficulty: 'Hard' },
 };
+
+const SPOTLIGHT_IDS = ['space-typing-race', 'falling-word-defense', 'speed-burst', 'daily-challenge'];
 
 export function GamesSpotlight({ gameHistory = [], onPlayGame, onViewAllGames }) {
   const { settings } = useApp();
@@ -52,13 +58,13 @@ export function GamesSpotlight({ gameHistory = [], onPlayGame, onViewAllGames })
             className="min-h-10 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold cursor-pointer"
             style={{ color: 'var(--kp-accent-pink)' }}
           >
-            <span>View All Games</span>
+            <span>View All {GAME_DEFINITIONS.length} Games</span>
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          {GAME_DEFINITIONS.map((game) => {
+          {GAME_DEFINITIONS.filter((g) => SPOTLIGHT_IDS.includes(g.id)).map((game) => {
             const meta = GAME_META[game.id] || { icon: Gamepad2, difficulty: 'Arcade' };
             const Icon = meta.icon;
             const stickerId = GAME_STICKER_IDS[game.id];

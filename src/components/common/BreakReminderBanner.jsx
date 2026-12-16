@@ -1,6 +1,9 @@
 import { Coffee, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { shouldShowBreakReminder } from '../../utils/features6E4';
+import { canShowSticker } from '../../utils/artworkPolicy';
+import { CharacterDisplay } from '../companion/CharacterDisplay';
+import { Art } from '../art/Art';
 
 export function BreakReminderBanner({ className = '' }) {
   const { settings, sessions, updateSettings } = useApp();
@@ -14,20 +17,37 @@ export function BreakReminderBanner({ className = '' }) {
 
   if (!due) return null;
 
+  const showStickers = canShowSticker(settings?.artworkLevel || 'full');
+
   return (
     <div
       role="status"
       aria-label="Break and posture reminder"
-      className={`rounded-2xl border px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${className}`}
+      className={`kp-glass-panel rounded-2xl border px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs ${className}`}
       style={{
-        backgroundColor: 'var(--kp-bg-subtle)',
         borderColor: 'var(--kp-accent)',
         color: 'var(--kp-text)',
       }}
     >
-      <div className="flex items-center gap-2 min-w-0">
-        <Coffee className="w-4 h-4 shrink-0" style={{ color: 'var(--kp-accent)' }} aria-hidden="true" />
-        <span className="font-bold">
+      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+        <CharacterDisplay
+          character="pip"
+          expression="sleepy"
+          size={48}
+          variant="thumb"
+          decorative
+          framed={false}
+        />
+        {showStickers && (
+          <Art
+            id="sticker.sleepy"
+            decorative
+            style={{ height: 28, width: 28 }}
+            className="object-contain shrink-0 select-none hidden sm:block"
+          />
+        )}
+        <Coffee className="w-4 h-4 shrink-0 sm:hidden" style={{ color: 'var(--kp-accent)' }} aria-hidden="true" />
+        <span className="font-bold leading-snug">
           Posture check! You’ve practiced {settings.breakReminderMinutes || 20}+ minutes — drop your shoulders, blink, and stretch your wrists.
         </span>
       </div>

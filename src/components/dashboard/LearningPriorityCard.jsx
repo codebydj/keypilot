@@ -1,6 +1,7 @@
 import { Play, ArrowRight } from 'lucide-react';
 import { Card } from '../ui';
 import { CharacterDisplay } from '../companion/CharacterDisplay';
+import { MangaBubble } from '../companion/MangaBubble';
 import { DifficultyBadge } from '../curriculum/DifficultyBadge';
 import { resolveStageDifficultyTier } from '../../utils/lessonPresentation';
 
@@ -10,7 +11,10 @@ export function LearningPriorityCard({
   completedStages,
   totalStages,
   motivationTip = '',
+  recommendationReason = '',
+  secondaryAction = null,
   onStartStage,
+  onSecondaryAction = null,
   onBrowseLessons,
 }) {
   const completionPct = totalStages > 0 ? Math.round((completedStages / totalStages) * 100) : 0;
@@ -30,6 +34,7 @@ export function LearningPriorityCard({
             expression={hasProgress ? 'focused' : 'cheer'}
             size={116}
             variant="main"
+            animate="hover"
             decorative
             framed={false}
             className="!h-[96px] sm:!h-[116px]"
@@ -48,14 +53,15 @@ export function LearningPriorityCard({
                 : 'Stage 1 – Home Row Posture & Anchors'}
             </h2>
             <p className="text-xs sm:text-sm" style={{ color: 'var(--kp-text-muted)' }}>
-              {hasProgress
-                ? `Continue where you left off in ${stage?.sectionTitle || 'the Academy'}.`
-                : 'Start here with simple home-row keys to build comfort and accuracy.'}
+              {recommendationReason ||
+                (hasProgress
+                  ? `Continue where you left off in ${stage?.sectionTitle || 'the Academy'}.`
+                  : 'Start here with simple home-row keys to build comfort and accuracy.')}
             </p>
             {motivationTip && (
-              <p className="text-[11px] font-semibold" style={{ color: 'var(--kp-text-soft)' }}>
-                Hana says: {motivationTip}
-              </p>
+              <MangaBubble variant="thought" tailPosition="left" compact className="mt-1 w-fit max-w-xl">
+                {motivationTip}
+              </MangaBubble>
             )}
 
             <div className="space-y-1 pt-1">
@@ -107,6 +113,22 @@ export function LearningPriorityCard({
                 <span>All Lessons</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
+
+              {secondaryAction && onSecondaryAction && (
+                <button
+                  type="button"
+                  onClick={() => onSecondaryAction(secondaryAction)}
+                  className="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--kp-bg-subtle)',
+                    borderColor: 'var(--kp-border-strong)',
+                    color: 'var(--kp-accent)',
+                  }}
+                >
+                  <span>{secondaryAction.label}</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              )}
             </div>
           </div>
         </div>

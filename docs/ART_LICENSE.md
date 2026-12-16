@@ -2,7 +2,7 @@
 
 All visual assets stored under `public/art/` are original artwork created for KeyPilot. No copyrighted anime characters, franchises, or third-party logos are included or referenced.
 
-Please fill in the **Source Tool**, **Date**, and **Notes** columns for provenance tracking.
+Please fill in the **Source Tool**, **Date**, and **Notes** columns for provenance tracking. When Phase 7F artwork (`kaede/*`, `rin/*`, `kiri/*`, expanded `mochi`/`yuki`, `scenes/*`, `banners/*`, `games/*`, `rewards/*`) is supplied and optimized via `npm run art:optimize`, append matching rows below.
 
 | File | Category | Source Tool | Date | Notes |
 |---|---|---|---|---|

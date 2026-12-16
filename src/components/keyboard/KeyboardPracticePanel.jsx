@@ -351,6 +351,7 @@ export function KeyboardPracticePanel() {
       <div className="space-y-1.5">
         <VirtualKeyboard
           nextChar={nextChar}
+          upcomingChar={exercise.text[engine.typedText.length + 1] || null}
           showFingerColors={settings.showFingerHints}
           respectDisplaySetting
           compact

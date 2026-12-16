@@ -47,15 +47,36 @@ export const SPOT_EXPRESSION_TO_ART_ID = {
 export const CODEX_EXPRESSION_TO_ART_ID = {
   'mochi-stand': 'codex.mochi.stand',
   'mochi-explain': 'codex.mochi.explain',
+  'mochi-celebrate': 'codex.mochi.celebrate',
+  'mochi-happy': 'codex.mochi.happy',
+  'mochi-thinking': 'codex.mochi.thinking',
   'yuki-stand': 'codex.yuki.stand',
   'yuki-explain': 'codex.yuki.explain',
+  'yuki-happy': 'codex.yuki.happy',
+  'yuki-thinking': 'codex.yuki.thinking',
+  'yuki-reading': 'codex.yuki.reading',
   'kaede-stand': 'codex.kaede.stand',
   'kaede-explain': 'codex.kaede.explain',
+  'kaede-cheer': 'codex.kaede.cheer',
+  'kaede-focused': 'codex.kaede.focused',
   'rin-stand': 'codex.rin.stand',
   'rin-explain': 'codex.rin.explain',
+  'rin-challenge': 'codex.rin.challenge',
+  'rin-victory': 'codex.rin.victory',
   'kiri-stand': 'codex.kiri.stand',
   'kiri-explain': 'codex.kiri.explain',
+  'kiri-mysterious': 'codex.kiri.mysterious',
+  'kiri-friendly': 'codex.kiri.friendly',
 };
+
+function resolveCodexFamilyFallbackId(expression, artId) {
+  const token = String(artId || expression || '').toLowerCase();
+  if (token.includes('yuki')) return 'codex.yuki.stand';
+  if (token.includes('kaede')) return 'codex.kaede.stand';
+  if (token.includes('rin')) return 'codex.rin.stand';
+  if (token.includes('kiri')) return 'codex.kiri.stand';
+  return 'codex.mochi.stand';
+}
 
 /**
  * Resolves a character + expression (or explicit manifest id) into a safe
@@ -79,7 +100,7 @@ export function resolveCharacterArt({
     fallbackId = 'spot.loading';
   } else if (character === 'codex') {
     map = CODEX_EXPRESSION_TO_ART_ID;
-    fallbackId = 'codex.mochi.stand';
+    fallbackId = resolveCodexFamilyFallbackId(expression, artId);
   } else {
     map = HANA_EXPRESSION_TO_ART_ID;
     fallbackId = 'hana.idle';
@@ -98,9 +119,10 @@ export function resolveCharacterArt({
     };
   }
 
-  // Try safe character idle fallback ONLY when caller requested an alternate pose/expression
-  // that doesn't exist or is unavailable, and avoid falling back when the exact slot is known pending (available: false).
-  if (!artId && candidateEntry === null) {
+  // Try safe character-family stand/idle fallback when an expanded expression (e.g., mochi-happy)
+  // is not yet in the manifest, while keeping separate characters (kaede/rin/kiri) unavailable
+  // until their own stand asset exists (`fallbackId` resolves to their own family, not cross-cast).
+  if (!artId && (candidateEntry === null || !candidateEntry.available)) {
     const fbEntry = lookupEntry(fallbackId);
     if (fbEntry && fbEntry.available) {
       return {

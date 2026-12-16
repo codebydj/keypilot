@@ -1,6 +1,8 @@
 import { Sparkles } from 'lucide-react';
 import { Art } from '../art/Art';
 import { AnimeMascot } from '../common/AnimeMascot';
+import { useApp } from '../../context/AppContext';
+import { useMotion } from '../../hooks/useMotion';
 import {
   resolveCharacterArt,
   buildCharacterAltText,
@@ -21,12 +23,38 @@ export function resolveCharacterHeightPx(size) {
   return SIZE_TO_PX[size] || SIZE_TO_PX.md;
 }
 
+const ANIMATION_CLASS_MAP = {
+  breathe: 'kp-char-breathe kp-char-hover',
+  float: 'kp-char-float kp-char-hover',
+  think: 'kp-char-think kp-char-hover',
+  celebrate: 'kp-char-celebrate',
+  hover: 'kp-char-hover',
+  enter: 'kp-char-enter',
+  none: '',
+};
+
+export function resolveCharacterAnimationClass(animate, expression, { isFocusMode = false, effectiveLevel = 'full' } = {}) {
+  if (!animate || animate === 'none' || isFocusMode) return '';
+  if (effectiveLevel === 'off') return '';
+  if (effectiveLevel === 'reduced') {
+    return animate === 'celebrate' || animate === 'enter' ? 'kp-char-enter' : '';
+  }
+  if (animate === 'auto') {
+    if (expression === 'celebrate' || expression === 'surprised') return ANIMATION_CLASS_MAP.celebrate;
+    if (expression === 'thinking' || expression === 'focused' || expression === 'alert') return ANIMATION_CLASS_MAP.think;
+    if (expression === 'cheer' || expression === 'happy') return ANIMATION_CLASS_MAP.float;
+    return ANIMATION_CLASS_MAP.breathe;
+  }
+  return ANIMATION_CLASS_MAP[animate] || '';
+}
+
 export function CharacterDisplay({
   character = 'hana',
   expression = 'idle',
   artId = null,
   size = 'md',
   variant = 'auto',
+  animate = 'none', // 'none' | 'auto' | 'breathe' | 'float' | 'think' | 'celebrate' | 'hover' | 'enter'
   priority = false,
   decorative = false,
   alt,
@@ -35,8 +63,15 @@ export function CharacterDisplay({
   className = '',
   imgClassName = '',
 }) {
+  const { isFocusMode } = useApp();
+  const motion = useMotion();
   const heightPx = resolveCharacterHeightPx(size);
   const resolved = resolveCharacterArt({ character, expression, artId });
+  const motionClass = resolveCharacterAnimationClass(animate, expression, {
+    isFocusMode,
+    effectiveLevel:
+      motion?.allowCompanionMotion === false ? 'off' : motion?.effectiveLevel || 'full',
+  });
 
   if (!resolved.available || !resolved.entry) {
     if (fallback !== null) return fallback;
@@ -89,7 +124,7 @@ export function CharacterDisplay({
       fallbackSize={Math.min(heightPx, 96)}
       fallbackPlaceholder={fallback}
       style={{ height: heightPx, width: 'auto', maxWidth: '100%' }}
-      className={`object-contain select-none shrink-0 ${imgClassName}`}
+      className={`object-contain select-none shrink-0 ${motionClass} ${imgClassName}`}
     />
   );
 

@@ -1,3 +1,5 @@
+import { ART_MANIFEST } from '../data/art/artManifest.js';
+
 export const ARTWORK_LEVELS = [
   { id: 'full', label: 'Full', description: 'Scenes, chapter banners, stickers, and characters' },
   { id: 'minimal', label: 'Minimal', description: 'Hero portrait, companions, and spot illustrations only' },
@@ -24,11 +26,39 @@ export const STICKER_BY_TOAST_TYPE = {
 };
 
 export const GAME_STICKER_IDS = {
+  'space-typing-race': 'sticker.flame',
+  'falling-word-defense': 'sticker.sparkle',
+  'typing-boss-battle': 'sticker.trophy',
+  'keyboard-dungeon': 'sticker.thumbsup',
   'speed-burst': 'sticker.flame',
   'combo-mode': 'sticker.stars',
   'daily-challenge': 'sticker.sparkle',
   'survival-mode': 'sticker.trophy',
 };
+
+export const COMPANION_ITEM_STICKER_IDS = {
+  'item-wing-badge': 'sticker.heart',
+  'item-nebula-visor': 'sticker.sparkle',
+  'item-starlight-halo': 'sticker.stars',
+};
+
+export function resolveAvailableArt(preferredId, fallbackId = null, manifest = ART_MANIFEST) {
+  if (preferredId && manifest[preferredId]?.available) {
+    return preferredId;
+  }
+  if (fallbackId && manifest[fallbackId]?.available) {
+    return fallbackId;
+  }
+  return null;
+}
+
+export function resolveAvailableBanner(preferredBannerId, fallbackBannerId = 'banner.dawn', manifest = ART_MANIFEST) {
+  return resolveAvailableArt(preferredBannerId, fallbackBannerId, manifest);
+}
+
+export function resolveAvailableScene(preferredSceneId, fallbackSceneId = 'scene.sakura-day', manifest = ART_MANIFEST) {
+  return resolveAvailableArt(preferredSceneId, fallbackSceneId, manifest);
+}
 
 export function isReducedDataPreferred() {
   if (typeof navigator !== 'undefined' && navigator.connection?.saveData === true) {

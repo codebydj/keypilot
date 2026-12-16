@@ -1,29 +1,59 @@
 import { Compass, Calendar } from 'lucide-react';
 import { useDailyMissions } from '../hooks/useDailyMissions';
+import { useApp } from '../context/AppContext';
 import { DailyMissionPanel } from '../components/gamification/DailyMissionPanel';
+import { HanaCompanion } from '../components/companion/HanaCompanion';
+import { Art } from '../components/art/Art';
+import { canShowSticker } from '../utils/artworkPolicy';
+import { pickMangaBubble } from '../data/companion/dialogue';
+import { Card } from '../components/ui';
 
 export function DailyMissionsPage() {
+  const { settings } = useApp();
   const { missions, missionHistory, dateKey, claimMission } = useDailyMissions();
+  const showStickers = canShowSticker(settings?.artworkLevel || 'full');
+  const completedCount = missions.filter((m) => m.completed).length;
+  const allComplete = missions.length > 0 && completedCount >= missions.length;
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2">
-          <Compass className="w-7 h-7 text-pink-500" aria-hidden="true" />
-          Daily Missions
-        </h1>
-        <p className="text-sm mt-0.5" style={{ color: 'var(--kp-text-muted)' }}>
-          Three deterministic missions refresh each local calendar day ({dateKey}).
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2">
+            <Compass className="w-7 h-7 text-pink-500" aria-hidden="true" />
+            Daily Missions
+          </h1>
+          <p className="text-sm mt-0.5" style={{ color: 'var(--kp-text-muted)' }}>
+            Three deterministic missions refresh each local calendar day ({dateKey}).
+          </p>
+        </div>
+        {showStickers && (
+          <Art
+            id={allComplete ? 'sticker.trophy' : completedCount > 0 ? 'sticker.thumbsup' : 'sticker.heart'}
+            decorative
+            style={{ height: 52, width: 52 }}
+            className="object-contain shrink-0 select-none"
+          />
+        )}
       </div>
+
+      <HanaCompanion
+        expression={allComplete ? 'celebrate' : completedCount > 0 ? 'cheer' : 'idle'}
+        bubbleVariant={allComplete ? 'celebration' : 'motivation'}
+        size={104}
+        variant="main"
+        animate={allComplete ? 'celebrate' : 'float'}
+        title="Hana • Mission Briefing"
+        badgeText={`${completedCount}/${missions.length} Clear`}
+        message={pickMangaBubble({
+          situation: 'daily_mission',
+          context: { remainingMissions: Math.max(0, missions.length - completedCount), dateKey },
+        })}
+      />
 
       <DailyMissionPanel missions={missions} onClaim={claimMission} />
 
-      <section
-        aria-label="Mission history"
-        className="rounded-2xl border p-5 space-y-3"
-        style={{ backgroundColor: 'var(--kp-bg-elevated)', borderColor: 'var(--kp-border)' }}
-      >
+      <Card as="section" aria-label="Mission history" className="p-5 space-y-3">
         <div className="flex items-center gap-2">
           <Calendar className="w-4 h-4 text-purple-500" aria-hidden="true" />
           <h2 className="text-base font-bold">Previous Days</h2>
@@ -48,7 +78,7 @@ export function DailyMissionsPage() {
             ))}
           </ul>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { canShowSticker } from '../../utils/artworkPolicy';
 import { Art } from '../art/Art';
 import { DailyMissionCard } from '../gamification/DailyMissionCard';
+import { pickMangaBubble } from '../../data/companion/dialogue';
 
 export function DashboardMissions({ missions = [], onClaim, onViewAll }) {
   const { settings } = useApp();
@@ -31,11 +32,14 @@ export function DashboardMissions({ missions = [], onClaim, onViewAll }) {
                 {completedCount}/{missions.length}
               </span>
             </div>
-            <p className="text-[11px] truncate mt-0.5" style={{ color: 'var(--kp-text-muted)' }}>
-              {completedCount >= missions.length && missions.length > 0
-                ? 'Hana: All missions complete today — great consistency!'
-                : 'Hana: Complete missions below to earn bonus XP today.'}
-            </p>
+            {settings?.showCompanionBubbles !== false && (
+              <p className="text-[11px] truncate mt-0.5" style={{ color: 'var(--kp-text-muted)' }}>
+                {pickMangaBubble({
+                  situation: 'daily_mission',
+                  context: { remainingMissions: Math.max(0, missions.length - completedCount) },
+                })}
+              </p>
+            )}
           </div>
         </div>
         <button

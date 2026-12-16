@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Trophy, Search, Calendar, Sparkles, Lock, CheckCircle2 } from 'lucide-react';
+import { Trophy, Search, Calendar, Sparkles, Lock, CheckCircle2, RotateCcw } from 'lucide-react';
 import { useAchievements } from '../hooks/useAchievements';
 import { useGamificationContext } from '../context/GamificationContext';
 import { ACHIEVEMENT_CATEGORIES, RARITY_CONFIG } from '../data/achievements/badges';
@@ -7,6 +7,8 @@ import { AchievementCard } from '../components/gamification/AchievementCard';
 import { MonthlyBadgesSection } from '../components/gamification/MonthlyBadgesSection';
 import { BannerStrip } from '../components/art/BannerStrip';
 import { Art } from '../components/art/Art';
+import { HanaCompanion } from '../components/companion/HanaCompanion';
+import { pickMangaBubble } from '../data/companion/dialogue';
 import { useApp } from '../context/AppContext';
 import { canShowSticker } from '../utils/artworkPolicy';
 import { Modal, PageHeader, Card } from '../components/ui';
@@ -39,6 +41,25 @@ export function AchievementsPage() {
         .slice(0, 4),
     [achievements]
   );
+
+  const categoryCounts = useMemo(() => {
+    const counts = { All: achievements.length };
+    for (const cat of ACHIEVEMENT_CATEGORIES) {
+      if (cat !== 'All') counts[cat] = 0;
+    }
+    for (const b of achievements) {
+      if (b.category) counts[b.category] = (counts[b.category] || 0) + 1;
+    }
+    return counts;
+  }, [achievements]);
+
+  const hasActiveFilters = category !== 'All' || rarityFilter !== 'All' || search.trim() !== '';
+
+  const resetFilters = () => {
+    setCategory('All');
+    setRarityFilter('All');
+    setSearch('');
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -156,14 +177,28 @@ export function AchievementsPage() {
               </div>
             </Card>
 
-            <Card className="lg:col-span-7 p-4 space-y-2">
-              <div className="text-xs font-extrabold uppercase tracking-wider" style={{ color: 'var(--kp-text-soft)' }}>
-                Recent Unlocks
+            <Card className="lg:col-span-7 p-4 flex flex-col justify-between gap-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-extrabold uppercase tracking-wider" style={{ color: 'var(--kp-text-soft)' }}>
+                  Recent Unlocks
+                </div>
+                {unlockedCount > 0 && (
+                  <span className="text-[11px] font-bold" style={{ color: 'var(--kp-accent)' }}>
+                    {pickMangaBubble({ situation: 'achievement', context: { totalSessions: unlockedCount } })}
+                  </span>
+                )}
               </div>
               {recentUnlocks.length === 0 ? (
-                <p className="text-xs" style={{ color: 'var(--kp-text-muted)' }}>
-                  Complete tests, lessons, or games to unlock your first achievement.
-                </p>
+                <HanaCompanion
+                  layout="inline"
+                  expression="cheer"
+                  size={72}
+                  variant="main"
+                  animate="float"
+                  title="Hana • Trophies"
+                  badgeText="Ready!"
+                  message={pickMangaBubble({ situation: 'idle' })}
+                />
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {recentUnlocks.map((b) => (
@@ -187,73 +222,145 @@ export function AchievementsPage() {
             </Card>
           </div>
 
-          {/* Search + Difficulty Filters */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Difficulty filter">
-              {RARITY_FILTERS.map((r) => {
-                const active = rarityFilter === r;
+          {/* Compact Rarity, Category & Search Filters */}
+          <Card className="p-3 sm:p-3.5 space-y-2.5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+              {/* Rarity Segmented Control (single row on desktop, horizontal scroll on tight mobile) */}
+              <div
+                className="kp-scroll-thin flex items-center gap-1 overflow-x-auto pb-0.5 rounded-xl p-1 border"
+                style={{ backgroundColor: 'var(--kp-bg-subtle)', borderColor: 'var(--kp-border)' }}
+                role="group"
+                aria-label="Difficulty filter"
+              >
+                {RARITY_FILTERS.map((r) => {
+                  const active = rarityFilter === r;
+                  return (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setRarityFilter(r)}
+                      aria-pressed={active}
+                      className="min-h-9 shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-colors"
+                      style={{
+                        backgroundColor: active ? 'var(--kp-accent)' : 'transparent',
+                        color: active ? 'var(--kp-accent-contrast)' : 'var(--kp-text-muted)',
+                      }}
+                    >
+                      {r}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Search + Category Dropdown + Reset */}
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  aria-label="Achievement category"
+                  className="min-h-10 rounded-xl border px-3 py-1.5 text-xs font-bold cursor-pointer flex-1 sm:flex-initial sm:w-52"
+                  style={{
+                    backgroundColor: 'var(--kp-bg-elevated)',
+                    borderColor: 'var(--kp-border)',
+                    color: 'var(--kp-text)',
+                  }}
+                >
+                  {ACHIEVEMENT_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat === 'All' ? `All Categories (${categoryCounts.All || 0})` : `${cat} (${categoryCounts[cat] || 0})`}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="relative flex-1 sm:w-52 min-w-[10rem]">
+                  <Search
+                    className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-55"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search badges..."
+                    aria-label="Search badges"
+                    className="w-full min-h-10 rounded-xl border pl-9 pr-3 py-1.5 text-xs font-semibold"
+                    style={{
+                      backgroundColor: 'var(--kp-bg-elevated)',
+                      borderColor: 'var(--kp-border)',
+                      color: 'var(--kp-text)',
+                    }}
+                  />
+                </div>
+
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="min-h-10 shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--kp-bg-subtle)',
+                      borderColor: 'var(--kp-border-strong)',
+                      color: 'var(--kp-accent)',
+                    }}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Reset</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Single-row Horizontally Scrollable Category Chips */}
+            <div className="kp-scroll-thin flex items-center gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Achievement categories">
+              {ACHIEVEMENT_CATEGORIES.map((cat) => {
+                const active = category === cat;
+                const count = categoryCounts[cat] || 0;
                 return (
                   <button
-                    key={r}
+                    key={cat}
                     type="button"
-                    onClick={() => setRarityFilter(r)}
+                    onClick={() => setCategory(cat)}
                     aria-pressed={active}
-                    className="min-h-9 px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer"
+                    className="min-h-8 shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-bold cursor-pointer transition-colors"
                     style={{
                       backgroundColor: active ? 'var(--kp-accent)' : 'var(--kp-bg-elevated)',
                       borderColor: active ? 'var(--kp-accent)' : 'var(--kp-border)',
                       color: active ? 'var(--kp-accent-contrast)' : 'var(--kp-text-muted)',
                     }}
                   >
-                    {r}
+                    <span>{cat}</span>
+                    <span
+                      className="text-[10px] px-1.5 py-0.2 rounded-full font-extrabold"
+                      style={{
+                        backgroundColor: active ? 'var(--kp-bg-elevated)' : 'var(--kp-bg-subtle)',
+                        color: active ? 'var(--kp-accent)' : 'var(--kp-text-soft)',
+                      }}
+                    >
+                      {count}
+                    </span>
                   </button>
                 );
               })}
             </div>
+          </Card>
 
-            <div className="relative w-full sm:w-64">
-              <Search
-                className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-55"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search badges..."
-                aria-label="Search badges"
-                className="w-full min-h-10 rounded-xl border pl-9 pr-3 py-1.5 text-xs font-semibold"
-                style={{
-                  backgroundColor: 'var(--kp-bg-elevated)',
-                  borderColor: 'var(--kp-border)',
-                  color: 'var(--kp-text)',
-                }}
-              />
-            </div>
-          </div>
-
-          {/* Category Filter */}
-          <div className="flex flex-wrap gap-1.5">
-            {ACHIEVEMENT_CATEGORIES.map((cat) => {
-              const active = category === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategory(cat)}
-                  aria-pressed={active}
-                  className="min-h-9 px-3 py-1 rounded-xl border text-xs font-bold cursor-pointer"
-                  style={{
-                    backgroundColor: active ? 'var(--kp-accent)' : 'var(--kp-bg-elevated)',
-                    borderColor: active ? 'var(--kp-accent)' : 'var(--kp-border)',
-                    color: active ? 'var(--kp-accent-contrast)' : 'var(--kp-text-muted)',
-                  }}
-                >
-                  {cat}
-                </button>
-              );
-            })}
-          </div>
+          {filtered.length === 0 && (
+            <Card className="p-6 text-center space-y-2">
+              <p className="text-sm font-bold">No achievements match the selected filters.</p>
+              <p className="text-xs" style={{ color: 'var(--kp-text-muted)' }}>
+                Try clearing the search query or resetting category and rarity filters.
+              </p>
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="min-h-10 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer"
+                style={{ backgroundColor: 'var(--kp-accent)', color: 'var(--kp-accent-contrast)' }}
+              >
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                Reset to All
+              </button>
+            </Card>
+          )}
 
           {/* Unlocked Section */}
           {unlockedList.length > 0 && (
