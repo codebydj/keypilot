@@ -36,6 +36,7 @@ import { reconcileAnimalRankState } from '../utils/animalRank';
 import { normalizeKeyForStats } from '../utils/keyboardMetrics';
 import { registerPreFlushHook } from '../utils/deferredPersistence';
 import { resolveDensityMode } from '../utils/uiDensity';
+import { computeDeviceBestSpeeds, detectDevicePlatform } from '../utils/typingMetrics';
 
 import { ALL_ROUTE_META } from '../data/navigation';
 
@@ -147,9 +148,13 @@ export function AppProvider({ children }) {
 
   const recordSession = useCallback((session) => {
     flushPendingKeyStatsSync();
-    const updated = saveSession(session);
+    const enriched = {
+      deviceType: session?.deviceType || detectDevicePlatform(),
+      ...session,
+    };
+    const updated = saveSession(enriched);
     setSessions(updated);
-    setLastRecordedSession(session);
+    setLastRecordedSession(enriched);
     return updated;
   }, [flushPendingKeyStatsSync]);
 
@@ -161,6 +166,7 @@ export function AppProvider({ children }) {
     const updatedSessions = saveSession({
       id: `lesson_${Date.now()}`,
       type: 'lesson',
+      deviceType: detectDevicePlatform(),
       lessonId: lesson.id,
       timestamp: new Date().toISOString(),
       passageId: lesson.id,
@@ -376,12 +382,17 @@ export function AppProvider({ children }) {
     const today = computeTodayStats(sessions);
     const totalPracticeMinutes = computeTotalPracticeMinutes(sessions);
     const streakDays = computeStreakDays(sessions);
+    const deviceSpeeds = computeDeviceBestSpeeds(sessions);
 
     return {
       totalSessions,
       latestWpm,
       avgWpm,
       bestWpm,
+      desktopBestWpm: deviceSpeeds.desktopBestWpm,
+      mobileBestWpm: deviceSpeeds.mobileBestWpm,
+      desktopSessionsCount: deviceSpeeds.desktopCount,
+      mobileSessionsCount: deviceSpeeds.mobileCount,
       avgAccuracy,
       todaySessions: today.sessionsCount,
       todayMinutes: today.minutesPracticed,

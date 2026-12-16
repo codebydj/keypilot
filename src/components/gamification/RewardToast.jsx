@@ -2,13 +2,18 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Sparkles, Trophy, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useGamificationContext } from '../../context/GamificationContext';
+import { useMotion } from '../../hooks/useMotion';
 import { canShowSticker, getStickerIdForToast } from '../../utils/artworkPolicy';
 import { Art } from '../art/Art';
+import { BadgeEmblemSvg } from './BadgeEmblemSvg';
 
 export function RewardToast() {
   const { settings } = useApp();
   const { toasts, dismissToast } = useGamificationContext();
+  const motionCtrl = useMotion();
   const showStickers = canShowSticker(settings?.artworkLevel || 'full');
+  const animateUnlock =
+    motionCtrl.effectiveLevel === 'full' && !motionCtrl.prefersReducedMotion;
 
   return (
     <div
@@ -18,13 +23,18 @@ export function RewardToast() {
     >
       <AnimatePresence>
         {toasts.map((toast) => {
+          const isBadgeToast =
+            toast.type === 'achievement' ||
+            toast.type === 'badge' ||
+            toast.type === 'monthly-badge';
           const stickerId = getStickerIdForToast(toast.type);
           return (
             <motion.div
               key={toast.id}
-              initial={{ opacity: 0, y: 16, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.95 }}
+              initial={animateUnlock ? { opacity: 0, y: 16, scale: 0.95 } : false}
+              animate={animateUnlock ? { opacity: 1, y: 0, scale: 1 } : { opacity: 1, y: 0, scale: 1 }}
+              exit={animateUnlock ? { opacity: 0, y: 8, scale: 0.95 } : { opacity: 0 }}
+              transition={animateUnlock ? { duration: 0.24 } : { duration: 0 }}
               className="kp-glass-raised pointer-events-auto rounded-2xl border p-3.5 shadow-lg flex items-start justify-between gap-2.5"
               style={{
                 backgroundColor: 'var(--kp-glass-bg-strong)',
@@ -36,14 +46,26 @@ export function RewardToast() {
                   className="p-1 rounded-xl shrink-0 flex items-center justify-center"
                   style={{ backgroundColor: 'var(--kp-glass-subtle)', color: 'var(--kp-accent)' }}
                 >
-                  {showStickers ? (
+                  {isBadgeToast ? (
+                    <BadgeEmblemSvg
+                      badge={
+                        toast.badge || {
+                          category: toast.category || 'Special',
+                          rarity: toast.rarity || 'Rare',
+                          unlocked: true,
+                        }
+                      }
+                      size={40}
+                      unlockAnimate={animateUnlock}
+                    />
+                  ) : showStickers ? (
                     <Art
                       id={stickerId}
                       decorative
                       style={{ height: 42, width: 42 }}
                       className="object-contain select-none"
                     />
-                  ) : toast.type === 'achievement' || toast.type === 'level' ? (
+                  ) : toast.type === 'level' ? (
                     <Trophy className="w-4 h-4 text-amber-400" aria-hidden="true" />
                   ) : (
                     <Sparkles className="w-4 h-4" aria-hidden="true" />

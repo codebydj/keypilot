@@ -59,3 +59,39 @@ export function formatDuration(seconds) {
   const secs = safe % 60;
   return `${mins}:${String(secs).padStart(2, '0')}`;
 }
+
+export function detectDevicePlatform() {
+  if (typeof window === 'undefined') return 'desktop';
+  const coarse = Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
+  return window.innerWidth <= 767 || coarse ? 'mobile' : 'desktop';
+}
+
+/**
+ * Separates personal best WPM across desktop and mobile sessions.
+ * Untagged legacy sessions default to desktop so existing records stay intact.
+ */
+export function computeDeviceBestSpeeds(sessions = []) {
+  let desktopBestWpm = 0;
+  let mobileBestWpm = 0;
+  let desktopCount = 0;
+  let mobileCount = 0;
+
+  for (const s of sessions || []) {
+    if (!s || typeof s !== 'object') continue;
+    const wpm = Number(s.wpm) || 0;
+    if (s.deviceType === 'mobile') {
+      mobileCount += 1;
+      if (wpm > mobileBestWpm) mobileBestWpm = wpm;
+    } else {
+      desktopCount += 1;
+      if (wpm > desktopBestWpm) desktopBestWpm = wpm;
+    }
+  }
+
+  return {
+    desktopBestWpm,
+    mobileBestWpm,
+    desktopCount,
+    mobileCount,
+  };
+}

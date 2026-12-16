@@ -285,6 +285,13 @@ export function GamificationProvider({ children }) {
         type: 'achievement',
         title: `Badge Unlocked: ${badge.name}`,
         description: `+${badge.xp} XP • ${badge.rarity}`,
+        badge: {
+          id: badge.id,
+          name: badge.name,
+          category: badge.category,
+          rarity: badge.rarity,
+          unlocked: true,
+        },
       });
     }
 
@@ -548,9 +555,16 @@ export function GamificationProvider({ children }) {
         `Monthly Badge: ${badge.name}`
       );
       pushToast({
-        type: 'achievement',
+        type: 'monthly-badge',
         title: `Monthly Badge: ${badge.name}`,
         description: `+${badge.xp} XP • ${badge.monthName}`,
+        badge: {
+          id: badge.id,
+          name: badge.name,
+          category: 'Consistency',
+          rarity: badge.rarity || 'Rare',
+          unlocked: true,
+        },
       });
     }
   }, [monthlyStatus, monthlyBadgesState.activeMonthKey, awardDirectXP, pushToast]);

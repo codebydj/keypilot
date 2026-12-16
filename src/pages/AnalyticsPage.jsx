@@ -15,6 +15,7 @@ import {
   buildDailyDurationSeries,
 } from '../utils/analyticsMetrics';
 import { summarizeMistakes, buildMistakeReplayPassage } from '../utils/mistakeReplay';
+import { computeDeviceBestSpeeds } from '../utils/typingMetrics';
 import { AnalyticsCharts } from '../components/analytics/AnalyticsCharts';
 import { WeeklyReviewCard } from '../components/analytics/WeeklyReviewCard';
 import { GameAnalyticsSection } from '../components/analytics/GameAnalyticsSection';
@@ -79,9 +80,13 @@ export function AnalyticsPage() {
     if (text) setReplayPassage(text);
   };
 
+  const deviceSpeeds = useMemo(() => computeDeviceBestSpeeds(sessions), [sessions]);
+
   const statCards = [
     { label: 'Avg WPM', value: stats.totalSessions ? stats.avgWpm : '—' },
     { label: 'Best WPM', value: stats.totalSessions ? stats.bestWpm : '—' },
+    { label: 'Desktop Best', value: deviceSpeeds.desktopBestWpm ? `${deviceSpeeds.desktopBestWpm} WPM` : '—' },
+    { label: 'Mobile Best', value: deviceSpeeds.mobileBestWpm ? `${deviceSpeeds.mobileBestWpm} WPM` : '—' },
     { label: 'Avg Accuracy', value: stats.totalSessions ? `${stats.avgAccuracy}%` : '—' },
     { label: 'Best Accuracy', value: stats.totalSessions ? `${stats.bestAccuracy}%` : '—' },
     { label: 'Avg CPM', value: stats.totalSessions ? stats.avgCpm : '—' },

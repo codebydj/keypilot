@@ -14,6 +14,8 @@ import {
 } from '../utils/deferredPersistence';
 import { soundManager } from '../utils/soundManager';
 import { formatDuration } from '../utils/typingMetrics';
+import { getLocalDateKey } from '../data/missions/dailyMissions';
+import { buildDailyWarmupPassage, getDailyWarmupStatus } from '../utils/dailyWarmup';
 import { PracticeLayout } from '../components/layout/PracticeLayout';
 import { TypingArea } from '../components/typing/TypingArea';
 import { VirtualKeyboard } from '../components/keyboard/VirtualKeyboard';
@@ -48,7 +50,11 @@ export function QuickTest() {
 
   const [selectedMode, setSelectedMode] = useState(30);
   const [passage, setPassage] = useState(() => PASSAGES[0]);
+  const [isWarmupMode, setIsWarmupMode] = useState(false);
   const [inFocus, setInFocus] = useState(false);
+
+  const todayKey = getLocalDateKey();
+  const warmupStatus = getDailyWarmupStatus(sessions, todayKey);
 
   const submittedRunRef = useRef(false);
   const navigatingToResultRef = useRef(false);
@@ -69,10 +75,35 @@ export function QuickTest() {
     };
   }, []);
 
-  // Support deep links / autoStart from ResultPage ("New Passage" / "Try Again")
+  const launchDailyWarmup = useCallback(() => {
+    const warmupText = buildDailyWarmupPassage({
+      dateKey: todayKey,
+      stageProgress,
+      keyboardStats,
+    });
+    setSelectedMode(120);
+    setIsWarmupMode(true);
+    setPassage({
+      id: `daily-warmup-${todayKey}`,
+      category: 'Daily Warm-Up',
+      title: 'Optional 2-Minute Warm-Up',
+      text: warmupText,
+    });
+    submittedRunRef.current = false;
+    navigatingToResultRef.current = false;
+    sessionMistakesRef.current = [];
+    setInFocus(true);
+  }, [todayKey, stageProgress, keyboardStats]);
+
+  // Support deep links / autoStart from ResultPage or Dashboard ("2-Min Daily Warm-Up")
   useEffect(() => {
     const st = location.state;
     if (!st || typeof st !== 'object') return;
+    if (st.warmup) {
+      launchDailyWarmup();
+      return;
+    }
+    setIsWarmupMode(false);
     if (st.selectedMode !== undefined) {
       setSelectedMode(st.selectedMode);
     }
@@ -88,7 +119,7 @@ export function QuickTest() {
       sessionMistakesRef.current = [];
       setInFocus(true);
     }
-  }, [location.state]);
+  }, [location.state, launchDailyWarmup]);
 
   const modeConfig = DURATION_OPTIONS.find((d) => d.id === selectedMode) || DURATION_OPTIONS[1];
 
@@ -132,11 +163,11 @@ export function QuickTest() {
 
       const sessionObj = {
         id: sessionId,
-        type: 'quick-test',
+        type: isWarmupMode ? 'daily-warmup' : 'quick-test',
         timestamp: new Date().toISOString(),
         passageId: passage.id,
         passageTitle: passage.title,
-        mode: result.mode,
+        mode: isWarmupMode ? 'Daily Warm-Up' : result.mode,
         wpm: result.wpm,
         cpm: result.cpm,
         accuracy: result.accuracy,
@@ -418,12 +449,15 @@ export function QuickTest() {
           </div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Test duration mode">
             {DURATION_OPTIONS.map((opt) => {
-              const active = selectedMode === opt.id;
+              const active = !isWarmupMode && selectedMode === opt.id;
               return (
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() => setSelectedMode(opt.id)}
+                  onClick={() => {
+                    setIsWarmupMode(false);
+                    setSelectedMode(opt.id);
+                  }}
                   aria-pressed={active}
                   className="min-h-11 px-4 py-2 rounded-xl border text-xs sm:text-sm font-extrabold cursor-pointer transition-colors"
                   style={{
@@ -436,6 +470,20 @@ export function QuickTest() {
                 </button>
               );
             })}
+            <button
+              type="button"
+              data-testid="daily-warmup-btn"
+              onClick={launchDailyWarmup}
+              className="min-h-11 px-4 py-2 rounded-xl border text-xs sm:text-sm font-extrabold cursor-pointer inline-flex items-center gap-1.5"
+              style={{
+                backgroundColor: isWarmupMode ? 'var(--kp-accent)' : 'var(--kp-bg-subtle)',
+                borderColor: 'var(--kp-accent)',
+                color: isWarmupMode ? 'var(--kp-accent-contrast)' : 'var(--kp-accent)',
+              }}
+            >
+              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>2-Min Warm-Up{warmupStatus.completedToday ? ' ✓' : ''}</span>
+            </button>
           </div>
         </div>
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Target, Code2, FileText, ArrowRight } from 'lucide-react';
+import { Target, Code2, FileText, ArrowRight, Flame } from 'lucide-react';
+import { getDailyWarmupStatus } from '../utils/dailyWarmup';
 import { useApp } from '../context/AppContext';
 import { useGamificationContext } from '../context/GamificationContext';
 import { useAchievements } from '../hooks/useAchievements';
@@ -56,6 +57,10 @@ export function Dashboard() {
   );
 
   const todayKey = getLocalDateKey();
+  const warmupStatus = useMemo(
+    () => getDailyWarmupStatus(sessions, todayKey),
+    [sessions, todayKey]
+  );
   const todaysPlan = useMemo(
     () =>
       buildTodaysPlan({
@@ -284,6 +289,12 @@ export function Dashboard() {
           </span>
           <div className="flex flex-wrap items-center gap-2">
             {[
+              {
+                label: warmupStatus.completedToday ? 'Daily Warm-Up (Done)' : '2-Min Daily Warm-Up',
+                to: '/quick-test',
+                state: { warmup: true, autoStart: true },
+                icon: Flame,
+              },
               { label: 'Weak Keys', to: '/weak-keys', icon: Target },
               { label: 'Programmer Mode', to: '/programmer', icon: Code2 },
               { label: 'Custom Passages', to: '/passages', icon: FileText },
@@ -291,9 +302,9 @@ export function Dashboard() {
               const Icon = item.icon;
               return (
                 <button
-                  key={item.to}
+                  key={item.label}
                   type="button"
-                  onClick={() => navigate(item.to)}
+                  onClick={() => navigate(item.to, item.state ? { state: item.state } : undefined)}
                   className="min-h-10 rounded-xl border px-3 py-1.5 inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer"
                   style={{
                     backgroundColor: 'var(--kp-bg-subtle)',

@@ -3,6 +3,11 @@ import { StatTile } from '../ui';
 
 export function DashboardStats({ summary }) {
   const hasSessions = summary.totalSessions > 0;
+  const desktopBest = summary.desktopBestWpm || 0;
+  const mobileBest = summary.mobileBestWpm || 0;
+  const speedSub = hasSessions
+    ? `Desktop ${desktopBest || '—'} • Mobile ${mobileBest || '—'}`
+    : 'Top speed';
 
   return (
     <section
@@ -12,7 +17,7 @@ export function DashboardStats({ summary }) {
       <StatTile
         label="Best WPM"
         value={hasSessions ? `${summary.bestWpm}` : '—'}
-        sub="Top speed"
+        sub={speedSub}
         icon={Trophy}
         accent="text-amber-500"
       />

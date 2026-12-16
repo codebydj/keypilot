@@ -21,11 +21,15 @@ import { useApp } from '../context/AppContext';
 import { useGamificationContext } from '../context/GamificationContext';
 import { getLastResult } from '../utils/storage';
 import { flushAllDeferredPersistenceSync } from '../utils/deferredPersistence';
-import { formatDuration } from '../utils/typingMetrics';
+import { formatDuration, computeDeviceBestSpeeds, detectDevicePlatform } from '../utils/typingMetrics';
 import { reconcileAnimalRankState } from '../utils/animalRank';
 import { soundManager } from '../utils/soundManager';
-import { buildMistakeReplayPassage, summarizeMistakes } from '../utils/mistakeReplay';
+import { buildMistakeReplayPassage, summarizeMistakes, normalizeAllowedKeysSet } from '../utils/mistakeReplay';
+import { ALL_STAGES, getStageById } from '../data/curriculum';
+import { getLearnedKeysSet } from '../utils/masteryRecommendations';
+import { useMotion } from '../hooks/useMotion';
 import { useTypingEngine } from '../hooks/useTypingEngine';
+import { BadgeEmblemSvg } from '../components/gamification/BadgeEmblemSvg';
 import { CharacterDisplay } from '../components/companion/CharacterDisplay';
 import { MangaBubble } from '../components/companion/MangaBubble';
 import { Art } from '../components/art/Art';
@@ -62,8 +66,11 @@ export function ResultPage({ routeContext }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { stageId, lessonId } = useParams();
-  const { settings, sessions, animalRankState, acknowledgeAnimalRankUpgrade } = useApp();
+  const { settings, sessions, stageProgress, stageUnlocks, animalRankState, acknowledgeAnimalRankUpgrade } = useApp();
   const { soundSettings } = useGamificationContext();
+  const motionCtrl = useMotion();
+  const badgeUnlockAnimEnabled =
+    motionCtrl.effectiveLevel === 'full' && !motionCtrl.prefersReducedMotion;
 
   const statePayload =
     location.state && typeof location.state === 'object' && location.state.context
@@ -158,20 +165,51 @@ export function ResultPage({ routeContext }) {
     };
   }, []);
 
-  // Mistake replay passage (from this session's mistakes if available)
+  // Learned keys scope for "Practice my mistakes" (strictly learned keys when stage/curriculum active)
+  const learnedKeysForSession = useMemo(() => {
+    if (!payload) return null;
+    if (routeContext === 'stage' && payload.sourceId) {
+      const stage = getStageById(payload.sourceId);
+      if (stage?.learnedKeys?.length) return stage.learnedKeys;
+    }
+    if (routeContext === 'stage' || routeContext === 'lesson') {
+      const learned = getLearnedKeysSet({ stages: ALL_STAGES, stageProgress, stageUnlocks });
+      return learned ? Array.from(learned) : null;
+    }
+    return null;
+  }, [payload, routeContext, stageProgress, stageUnlocks]);
+
+  const learnedKeySet = useMemo(
+    () => normalizeAllowedKeysSet(learnedKeysForSession),
+    [learnedKeysForSession]
+  );
+
+  // Mistake replay passage filtered strictly to learned keys
   const mistakeStats = useMemo(
-    () => summarizeMistakes(payload?.sessionMistakes || []),
-    [payload?.sessionMistakes]
+    () => summarizeMistakes(payload?.sessionMistakes || [], { allowedKeys: learnedKeysForSession }),
+    [payload?.sessionMistakes, learnedKeysForSession]
   );
   const replayText = useMemo(() => {
-    const built = buildMistakeReplayPassage(payload?.sessionMistakes || []);
+    const built = buildMistakeReplayPassage(payload?.sessionMistakes || [], {
+      allowedKeys: learnedKeysForSession,
+    });
     if (built) return built;
     if (payload?.topMistakes?.length) {
-      const tokens = payload.topMistakes.map((m) => `${m.target} ${m.target}${m.target}`);
-      return tokens.join(' ');
+      const filteredTargets = payload.topMistakes.filter((m) => {
+        if (!learnedKeySet) return true;
+        return String(m.target || '')
+          .split('')
+          .every((ch) => ch === ' ' || learnedKeySet.has(ch) || learnedKeySet.has(ch.toLowerCase()));
+      });
+      if (filteredTargets.length > 0) {
+        const hasSpace = !learnedKeySet || learnedKeySet.has(' ');
+        return filteredTargets
+          .map((m) => (hasSpace ? `${m.target} ${m.target}${m.target}` : `${m.target}${m.target}`))
+          .join(hasSpace ? ' ' : '');
+      }
     }
     return '';
-  }, [payload?.sessionMistakes, payload?.topMistakes]);
+  }, [payload?.sessionMistakes, payload?.topMistakes, learnedKeysForSession, learnedKeySet]);
 
   const replayEngine = useTypingEngine({
     passageText: mistakesOpen ? replayText : '',
@@ -212,25 +250,32 @@ export function ResultPage({ routeContext }) {
     const bigrams = [];
     for (const item of payload.topMistakes) {
       if (item.kind === 'bigram') {
-        bigrams.push(item.target);
-        for (const ch of item.target) {
-          if (!keys.includes(ch)) keys.push(ch);
+        const chars = String(item.target || '').split('');
+        if (!learnedKeySet || chars.every((c) => learnedKeySet.has(c) || learnedKeySet.has(c.toLowerCase()))) {
+          bigrams.push(item.target);
+          for (const ch of chars) {
+            if (!keys.includes(ch)) keys.push(ch);
+          }
         }
-      } else if (item.target && !keys.includes(item.target)) {
-        keys.push(item.target);
+      } else if (item.target) {
+        const ch = item.target;
+        if ((!learnedKeySet || learnedKeySet.has(ch) || learnedKeySet.has(ch.toLowerCase())) && !keys.includes(ch)) {
+          keys.push(ch);
+        }
       }
     }
+    const fallbackLearned = learnedKeysForSession?.filter((k) => k !== ' ' && k !== '\t').slice(0, 4) || ['f', 'j'];
     navigateWithFlush('/weak-keys', {
       state: {
         autoDrill: {
-          targetKeys: keys.length ? keys : ['a', 's', 'd', 'f'],
+          targetKeys: keys.length ? keys : fallbackLearned,
           targetBigrams: bigrams.length ? bigrams : null,
           title: `Drill Mistyped ${bigrams.length ? 'Transitions' : 'Keys'}`,
           initialAccuracy: 72,
         },
       },
     });
-  }, [payload, navigateWithFlush]);
+  }, [payload, learnedKeySet, learnedKeysForSession, navigateWithFlush]);
 
   const effectiveSessions = useMemo(() => {
     if (!payload?.sessionId) return sessions;
@@ -238,6 +283,7 @@ export function ResultPage({ routeContext }) {
     return [
       {
         id: payload.sessionId,
+        deviceType: detectDevicePlatform(),
         wpm: payload.metrics?.wpm || 0,
         accuracy: payload.metrics?.accuracy || 0,
         durationSeconds: Math.max(1, Math.round(payload.metrics?.elapsedSeconds || 0)),
@@ -249,6 +295,11 @@ export function ResultPage({ routeContext }) {
   const animalReconcile = useMemo(
     () => reconcileAnimalRankState(effectiveSessions, animalRankState),
     [effectiveSessions, animalRankState]
+  );
+
+  const deviceBestSpeeds = useMemo(
+    () => computeDeviceBestSpeeds(effectiveSessions),
+    [effectiveSessions]
   );
 
   useEffect(() => {
@@ -517,25 +568,42 @@ export function ResultPage({ routeContext }) {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 <div className="kp-glass-subtle rounded-xl px-3.5 py-2 flex items-center justify-between gap-2 min-h-[48px]">
                   <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                    <Award className="w-4 h-4 shrink-0 text-amber-500" aria-hidden="true" />
                     {newBadges?.length > 0 ? (
                       <>
                         {newBadges.slice(0, 3).map((b) => (
-                          <Badge key={b.id} color="var(--kp-accent)">
-                            <Sparkles className="w-3 h-3" aria-hidden="true" />
-                            {b.name} (+{b.xp} XP)
-                          </Badge>
+                          <span
+                            key={b.id}
+                            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-xl border text-xs font-extrabold"
+                            style={{
+                              backgroundColor: 'var(--kp-bg-elevated)',
+                              borderColor: 'var(--kp-accent)',
+                              color: 'var(--kp-accent)',
+                            }}
+                          >
+                            <BadgeEmblemSvg
+                              badge={{ ...b, unlocked: true }}
+                              size={22}
+                              unlockAnimate={badgeUnlockAnimEnabled}
+                            />
+                            <span>{b.name} (+{b.xp} XP)</span>
+                          </span>
                         ))}
                         {newBadges.length > 3 && (
                           <Badge>+{newBadges.length - 3} more</Badge>
                         )}
                       </>
                     ) : (
-                      <span className="text-xs font-semibold" style={{ color: 'var(--kp-text-muted)' }}>
-                        {xp?.reason ? `${xp.reason} (+${xp.amount} XP)` : `Error rate: ${metrics.errorPercentage}%`}
-                      </span>
+                      <>
+                        <Award className="w-4 h-4 shrink-0 text-amber-500" aria-hidden="true" />
+                        <span className="text-xs font-semibold" style={{ color: 'var(--kp-text-muted)' }}>
+                          {xp?.reason ? `${xp.reason} (+${xp.amount} XP)` : `Error rate: ${metrics.errorPercentage}%`}
+                        </span>
+                      </>
                     )}
                   </div>
+                  <span className="text-[11px] font-mono-typing font-bold shrink-0" style={{ color: 'var(--kp-text-soft)' }}>
+                    Desktop {deviceBestSpeeds.desktopBestWpm || '—'} • Mobile {deviceBestSpeeds.mobileBestWpm || '—'} WPM
+                  </span>
                 </div>
 
                 <div className="kp-glass-subtle rounded-xl px-3.5 py-2 flex items-center justify-between gap-2 min-h-[48px]">
@@ -739,6 +807,7 @@ export function ResultPage({ routeContext }) {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                data-testid="practice-my-mistakes-btn"
                 onClick={() => {
                   replayEngine.reset();
                   setMistakesOpen(true);
@@ -750,7 +819,7 @@ export function ResultPage({ routeContext }) {
                 }}
               >
                 <Target className="w-3.5 h-3.5" aria-hidden="true" />
-                Review Mistakes
+                Practice My Mistakes
               </button>
 
               <button
@@ -770,11 +839,12 @@ export function ResultPage({ routeContext }) {
         </Card>
       </div>
 
-      {/* Review Mistakes Modal */}
+      {/* Practice My Mistakes Modal (learned keys only) */}
       <Modal
         isOpen={mistakesOpen}
         onClose={() => setMistakesOpen(false)}
-        title="Review Session Mistakes"
+        title="Practice My Mistakes"
+        badge={learnedKeysForSession ? <Badge>Learned Keys Only</Badge> : null}
         maxWidth="max-w-2xl"
       >
         {replayText ? (

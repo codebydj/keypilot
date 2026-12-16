@@ -1,5 +1,6 @@
 import { Hand } from 'lucide-react';
 import { FINGERS, getFingerGuidanceForChar } from '../../data/keyboard/fingerMapping';
+import { HandDiagramSvg } from './HandDiagramSvg';
 
 const LEFT_HAND_ORDER = ['left-pinky', 'left-ring', 'left-middle', 'left-index', 'left-thumb'];
 const RIGHT_HAND_ORDER = ['right-thumb', 'right-index', 'right-middle', 'right-ring', 'right-pinky'];
@@ -88,11 +89,9 @@ export function FingerGuide({ nextChar = null, showHints = true, compact = false
           )}
         </div>
 
-        {/* Synchronized Left & Right Hand Visual Finger Indicator */}
-        <div className="hidden md:flex items-center gap-2.5 shrink-0" aria-hidden="true">
-          {renderMiniHand('Left Hand', LEFT_HAND_ORDER)}
-          <span className="text-[10px]" style={{ color: 'var(--kp-border-strong)' }}>|</span>
-          {renderMiniHand('Right Hand', RIGHT_HAND_ORDER)}
+        {/* Desktop Left & Right Anatomical Hand Diagram showing next finger */}
+        <div className="hidden md:flex items-center gap-2 shrink-0" aria-hidden="true">
+          <HandDiagramSvg nextChar={nextChar} compact />
         </div>
       </div>
     );
@@ -196,10 +195,9 @@ export function FingerGuide({ nextChar = null, showHints = true, compact = false
         </div>
       </div>
 
-      {/* Full two-hand diagram from md up; compact badge on small screens */}
-      <div className="hidden md:flex items-center gap-4 lg:gap-6 shrink-0">
-        {renderHand('Left Hand', LEFT_HAND_ORDER)}
-        {renderHand('Right Hand', RIGHT_HAND_ORDER)}
+      {/* Full two-hand SVG diagram from md up; compact badge on small screens */}
+      <div className="hidden md:flex items-center gap-3 shrink-0">
+        <HandDiagramSvg nextChar={nextChar} />
       </div>
 
       {activeFinger && (

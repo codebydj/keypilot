@@ -66,11 +66,10 @@ describe('Phase 7D — Modal Widths, Character Motion, Achievement Filters & Man
     assert.equal(bannerSrc.includes('hover:scale'), false);
   });
 
-  it('provides compact Achievement category dropdown + single-row scrollable chips + counts + Reset', () => {
+  it('provides compact Achievement category tabs + counts + Reset', () => {
     const pageSrc = fs.readFileSync('src/pages/AchievementsPage.jsx', 'utf8');
-    assert.ok(pageSrc.includes('categoryCounts'));
-    assert.ok(pageSrc.includes('aria-label="Achievement category"'));
-    assert.ok(pageSrc.includes('<select'));
+    assert.ok(pageSrc.includes('tabCounts'));
+    assert.ok(pageSrc.includes('aria-label="Achievement categories"'));
     assert.ok(pageSrc.includes('overflow-x-auto'));
     assert.ok(pageSrc.includes('resetFilters'));
     assert.ok(ACHIEVEMENT_CATEGORIES.length >= 18);

@@ -1105,6 +1105,19 @@ dialog.kp-modal::backdrop {
   animation: kp-expr-fade-kf 180ms ease-out;
 }
 
+/* Badge unlock entrance animation (disabled cleanly under reduced motion) */
+@keyframes kp-badge-unlock-kf {
+  0% { opacity: 0.4; transform: scale(0.76) rotate(-8deg); }
+  60% { opacity: 1; transform: scale(1.1) rotate(3deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+.kp-badge-unlock-anim {
+  animation: kp-badge-unlock-kf 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+:root[data-motion="reduced"] .kp-badge-unlock-anim,
+:root[data-motion="off"] .kp-badge-unlock-anim,
 :root[data-motion="reduced"] .kp-char-breathe,
 :root[data-motion="reduced"] .kp-char-float,
 :root[data-motion="reduced"] .kp-char-think,
@@ -1127,6 +1140,7 @@ dialog.kp-modal::backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .kp-badge-unlock-anim,
   .kp-char-breathe,
   .kp-char-float,
   .kp-char-think,
