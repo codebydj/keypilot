@@ -2,7 +2,6 @@ import { useNavigate } from 'react-router-dom';
 import { Menu, Search, HelpCircle, Compass } from 'lucide-react';
 import { useGamificationContext } from '../../context/GamificationContext';
 import { ThemeSwitcher } from '../common/ThemeSwitcher';
-import { RankEmblem } from '../gamification/RankEmblem';
 import { KeyPilotLogo } from '../brand/KeyPilotLogo';
 
 export function TopBar({
@@ -13,7 +12,7 @@ export function TopBar({
   onOpenShortcuts,
 }) {
   const navigate = useNavigate();
-  const { levelInfo, dailyMissions } = useGamificationContext();
+  const { dailyMissions } = useGamificationContext();
   const claimableMissions = dailyMissions.filter((m) => m.completed && !m.claimed).length;
 
   return (
@@ -56,26 +55,6 @@ export function TopBar({
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        {/* Rank & Rewards */}
-        <button
-          type="button"
-          onClick={() => navigate('/inventory')}
-          aria-label={`Rank: ${levelInfo.rank.title}, Level ${levelInfo.level}, ${levelInfo.totalXp} XP`}
-          title={`Rewards & Rank: Level ${levelInfo.level} • ${levelInfo.rank.title}`}
-          className="hidden lg:inline-flex min-h-10 items-center gap-2 px-2.5 py-1 rounded-xl border text-xs font-bold cursor-pointer"
-          style={{
-            backgroundColor: 'var(--kp-bg-subtle)',
-            borderColor: 'var(--kp-border)',
-            color: 'var(--kp-text)',
-          }}
-        >
-          <RankEmblem rank={levelInfo.rank} size={20} />
-          <span>Lv. {levelInfo.level}</span>
-          <span className="hidden xl:inline text-[11px] font-mono-typing" style={{ color: 'var(--kp-accent)' }}>
-            {levelInfo.progressPct}%
-          </span>
-        </button>
-
         {/* Daily Missions */}
         <button
           type="button"

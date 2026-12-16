@@ -90,3 +90,12 @@ test('6E.6 Dashboard and LessonsPage wire all required sections and zero hard-co
   assert.ok(lessonsSrc.includes('Special Practice'));
   assert.ok(lessonsSrc.includes('/programmer'));
 });
+
+test('Inventory rank shortcut is pinned to the bottom of the desktop sidebar', () => {
+  const sidebarSrc = fs.readFileSync(new URL('../src/components/layout/Sidebar.jsx', import.meta.url), 'utf8');
+  const topBarSrc = fs.readFileSync(new URL('../src/components/layout/TopBar.jsx', import.meta.url), 'utf8');
+
+  assert.ok(sidebarSrc.includes('shrink-0 border-t'));
+  assert.ok(sidebarSrc.includes("navigate('/inventory')"));
+  assert.equal(topBarSrc.includes("navigate('/inventory')"), false);
+});

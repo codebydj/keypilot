@@ -23,7 +23,9 @@ import {
   TOP_NAV_ITEMS,
 } from '../../data/navigation';
 import { useApp } from '../../context/AppContext';
+import { useGamificationContext } from '../../context/GamificationContext';
 import { KeyPilotLogo } from '../brand/KeyPilotLogo';
+import { RankEmblem } from '../gamification/RankEmblem';
 
 export const NAV_ICONS = {
   dashboard: LayoutDashboard,
@@ -118,6 +120,7 @@ export function SidebarNavList({
 export function Sidebar() {
   const navigate = useNavigate();
   const { settings, updateSettings } = useApp();
+  const { levelInfo } = useGamificationContext();
   const collapsed = Boolean(settings.sidebarCollapsed);
 
   const toggleCollapsed = () => {
@@ -184,6 +187,32 @@ export function Sidebar() {
       <nav aria-label="Primary" className="flex-1 overflow-y-auto px-2.5 py-2">
         <SidebarNavList collapsed={collapsed} />
       </nav>
+      <div className="shrink-0 border-t px-2.5 py-2" style={{ borderColor: 'var(--kp-glass-border)' }}>
+        <button
+          type="button"
+          onClick={() => navigate('/inventory')}
+          aria-label={`Rank: ${levelInfo.rank.title}, Level ${levelInfo.level}, ${levelInfo.totalXp} XP`}
+          title={`Rewards & Rank: Level ${levelInfo.level} • ${levelInfo.rank.title}`}
+          className={`w-full min-h-10 inline-flex items-center gap-2 rounded-xl border text-xs font-bold cursor-pointer ${
+            collapsed ? 'justify-center px-2' : 'px-2.5 py-1'
+          }`}
+          style={{
+            backgroundColor: 'var(--kp-bg-subtle)',
+            borderColor: 'var(--kp-border)',
+            color: 'var(--kp-text)',
+          }}
+        >
+          <RankEmblem rank={levelInfo.rank} size={20} />
+          {!collapsed && (
+            <>
+              <span>Lv. {levelInfo.level}</span>
+              <span className="hidden xl:inline text-[11px] font-mono-typing" style={{ color: 'var(--kp-accent)' }}>
+                {levelInfo.progressPct}%
+              </span>
+            </>
+          )}
+        </button>
+      </div>
     </aside>
   );
 }
