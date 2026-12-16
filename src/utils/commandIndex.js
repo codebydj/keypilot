@@ -6,7 +6,7 @@ import { fuzzyMatchScore } from './features6E4.js';
 export const COMMAND_PAGES = [
   { id: 'page-dashboard', label: 'Dashboard', hint: 'Home cockpit', to: '/' },
   { id: 'page-quick-test', label: 'Quick Test', hint: 'Timed speed sprint', to: '/quick-test' },
-  { id: 'page-lessons', label: 'Academy & Lessons', hint: '600 stages + 36 lessons', to: '/lessons' },
+  { id: 'page-lessons', label: 'Academy & Lessons', hint: '684 stages + 36 lessons', to: '/lessons' },
   { id: 'page-passages', label: 'Custom Passages', hint: 'Prose, notes & starter packs', to: '/passages' },
   { id: 'page-programmer', label: 'Programmer Mode', hint: 'Symbols & C++/JS/Python', to: '/programmer' },
   { id: 'page-keyboard', label: 'Interactive Keyboard', hint: 'Finger guide & heatmap', to: '/keyboard' },

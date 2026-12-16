@@ -1,17 +1,23 @@
 import { getLocalDateKey } from '../../data/missions/dailyMissions.js';
 
-export function computeTodayMissionMetrics(sessions = [], stageAttempts = {}) {
+export function computeTodayMissionMetrics(sessions = [], stageAttempts = {}, gameHistory = []) {
   const todayKey = getLocalDateKey();
-  const todaySessions = sessions.filter((s) => {
-    if (!s?.timestamp) return false;
-    const d = new Date(s.timestamp);
+  const isToday = (ts) => {
+    if (!ts) return false;
+    const d = new Date(ts);
     return !Number.isNaN(d.getTime()) && getLocalDateKey(d) === todayKey;
-  });
+  };
 
-  const totalSeconds = todaySessions.reduce((sum, s) => sum + (s.durationSeconds || 0), 0);
+  const todaySessions = sessions.filter((s) => isToday(s?.timestamp));
+  const todayGames = (Array.isArray(gameHistory) ? gameHistory : []).filter(
+    (g) => isToday(g?.timestamp) && (Number(g?.durationSeconds) || 0) >= 1
+  );
+
+  const combinedRuns = [...todaySessions, ...todayGames];
+  const totalSeconds = combinedRuns.reduce((sum, s) => sum + (s.durationSeconds || 0), 0);
   const todayMinutes = Math.round((totalSeconds / 60) * 10) / 10;
-  const todayBestAccuracy = todaySessions.length
-    ? Math.max(...todaySessions.map((s) => s.accuracy || 0))
+  const todayBestAccuracy = combinedRuns.length
+    ? Math.max(...combinedRuns.map((s) => s.accuracy || 0))
     : 0;
   const todayAdaptiveDrills = todaySessions.filter((s) => s.type === 'adaptive').length;
   const todayLearningRuns = todaySessions.filter(
@@ -23,15 +29,15 @@ export function computeTodayMissionMetrics(sessions = [], stageAttempts = {}) {
     if (!Array.isArray(attempts)) continue;
     for (const a of attempts) {
       if (!a.passed || !a.timestamp) continue;
-      const d = new Date(a.timestamp);
-      if (!Number.isNaN(d.getTime()) && getLocalDateKey(d) === todayKey) {
+      if (isToday(a.timestamp)) {
         todayStagesPassed += 1;
       }
     }
   }
 
   return {
-    todaySessions: todaySessions.length,
+    todaySessions: combinedRuns.length,
+    todayGamesCount: todayGames.length,
     todayMinutes,
     todayBestAccuracy,
     todayAdaptiveDrills,

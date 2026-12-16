@@ -17,7 +17,11 @@ import {
 import { summarizeMistakes, buildMistakeReplayPassage } from '../utils/mistakeReplay';
 import { AnalyticsCharts } from '../components/analytics/AnalyticsCharts';
 import { WeeklyReviewCard } from '../components/analytics/WeeklyReviewCard';
+import { GameAnalyticsSection } from '../components/analytics/GameAnalyticsSection';
 import { BannerStrip } from '../components/art/BannerStrip';
+import { CharacterDisplay } from '../components/companion/CharacterDisplay';
+import { MangaBubble } from '../components/companion/MangaBubble';
+import { pickMochiDialogue } from '../data/companion/dialogue';
 import { ActivityCalendar } from '../components/gamification/ActivityCalendar';
 import { SpeedProfilePanel } from '../components/adaptive/SpeedProfilePanel';
 import { useTypingEngine } from '../hooks/useTypingEngine';
@@ -26,7 +30,7 @@ import { TypingArea } from '../components/typing/TypingArea';
 export function AnalyticsPage() {
   const navigate = useNavigate();
   const { sessions, lessonsProgress, stageProgress, adaptiveProgress, keyboardStats, timingStats } = useApp();
-  const { streaks, mistakeHistory, clearMistakes } = useGamificationContext();
+  const { streaks, mistakeHistory, clearMistakes, gameHistory } = useGamificationContext();
   const adaptive = useAdaptiveLearning();
 
   const [rangeId, setRangeId] = useState('30d');
@@ -135,6 +139,35 @@ export function AnalyticsPage() {
         ))}
       </div>
 
+      {/* Professor Mochi • Analytics Insights */}
+      <Card className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-3.5">
+        <CharacterDisplay
+          character="codex"
+          expression={stats.totalSessions > 0 ? 'mochi-explain' : 'mochi-stand'}
+          size={112}
+          variant="main"
+          animate="float"
+          priority
+          alt={stats.totalSessions > 0 ? 'Professor Mochi explaining analytics' : 'Professor Mochi standing ready'}
+        />
+        <div className="min-w-0 flex-1">
+          <MangaBubble
+            variant={stats.totalSessions > 0 ? 'teaching' : 'question'}
+            tailPosition="left"
+            speaker="Prof. Mochi • Analytics"
+            badge={stats.totalSessions > 0 ? `${stats.avgAccuracy}% avg acc` : 'Telemetry Ready'}
+            compact
+          >
+            {pickMochiDialogue({
+              sessionsCount: stats.totalSessions,
+              avgWpm: stats.avgWpm,
+              avgAccuracy: stats.avgAccuracy,
+              weakestKey: adaptive.weakKeys?.[0]?.key,
+            })}
+          </MangaBubble>
+        </div>
+      </Card>
+
       {/* Recharts Visuals Immediately Below Summary */}
       <AnalyticsCharts
         trendSeries={trendSeries}
@@ -144,6 +177,9 @@ export function AnalyticsPage() {
 
       {/* Weekly Review (On-demand anytime) */}
       <WeeklyReviewCard review={weeklyReview} />
+
+      {/* Typing Games Analytics */}
+      <GameAnalyticsSection gameHistory={gameHistory} onPlayGames={() => navigate('/games')} />
 
       {/* Programmer & Code Metrics */}
       <Card as="section" aria-label="Programmer code metrics" className="kp-density-card space-y-3">
