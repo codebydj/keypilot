@@ -75,10 +75,11 @@ describe('Phase 10 — Advanced Learning, Gamification & UX Upgrade (v0.11.0)', 
     memStore.clear();
   });
 
-  it('sets APP_VERSION, VERSION_HISTORY, and package.json cleanly to 0.11.0', () => {
+  it('sets the current app version and retains the Phase 10 release history', () => {
     const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-    assert.equal(APP_VERSION, '0.11.0');
-    assert.equal(pkg.version, '0.11.0');
+    assert.equal(APP_VERSION, '0.12.0');
+    assert.equal(pkg.version, '0.12.0');
+    assert.ok(VERSION_HISTORY.some((v) => v.version === '0.12.0' && v.tag === 'Phase 11'));
     assert.ok(VERSION_HISTORY.some((v) => v.version === '0.11.0' && v.tag === 'Phase 10'));
   });
 

@@ -1,6 +1,16 @@
-export const APP_VERSION = '0.11.0';
+export const APP_VERSION = '0.12.0';
 
 export const VERSION_HISTORY = [
+  {
+    version: '0.12.0',
+    date: '2026-12-17',
+    tag: 'Phase 11',
+    title: 'Information Popup & Navigation Polish',
+    changes: [
+      'Refreshed the Academy stage information popup with clearer objective, key-focus, course-outline, and performance-goal sections.',
+      'Reset pages to the top when navigating between tabs and routes, including browser history navigation.',
+    ],
+  },
   {
     version: '0.11.0',
     date: '2026-12-16',

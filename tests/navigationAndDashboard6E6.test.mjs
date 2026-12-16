@@ -99,3 +99,11 @@ test('Inventory rank shortcut is pinned to the bottom of the desktop sidebar', (
   assert.ok(sidebarSrc.includes("navigate('/inventory')"));
   assert.equal(topBarSrc.includes("navigate('/inventory')"), false);
 });
+
+test('route changes disable browser scroll restoration and start pages at the top', () => {
+  const layoutSrc = fs.readFileSync(new URL('../src/components/layout/Layout.jsx', import.meta.url), 'utf8');
+
+  assert.ok(layoutSrc.includes("window.history.scrollRestoration = 'manual'"));
+  assert.ok(layoutSrc.includes('window.scrollTo(0, 0)'));
+  assert.ok(layoutSrc.includes('[location.pathname]'));
+});

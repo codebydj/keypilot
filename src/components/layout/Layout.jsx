@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { NAV_ITEMS, useApp } from '../../context/AppContext';
@@ -25,6 +25,18 @@ export function Layout({ children }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { isFocusMode, sessions } = useApp();
+
+  useLayoutEffect(() => {
+    const previousScrollRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+    return () => {
+      window.history.scrollRestoration = previousScrollRestoration;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
 
   const currentItem =
     NAV_ITEMS.find((item) =>
