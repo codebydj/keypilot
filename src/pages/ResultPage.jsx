@@ -16,6 +16,7 @@ import {
   Sparkles,
   FastForward,
   Lock,
+  ArrowLeft,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useGamificationContext } from '../context/GamificationContext';
@@ -375,6 +376,7 @@ export function ResultPage({ routeContext }) {
     recommendationText,
     navigation,
   } = payload;
+  const showTopBackButton = routeContext === 'lesson' || routeContext === 'play';
 
   const failedExerciseIndex = Array.isArray(exerciseResults)
     ? exerciseResults.findIndex((ex) => ex && ex.passed === false)
@@ -407,6 +409,20 @@ export function ResultPage({ routeContext }) {
       <div className="w-full max-w-5xl space-y-3">
         <BreakReminderBanner />
         <Card level="hero" className="p-4 sm:p-5">
+          {showTopBackButton && (
+            <button
+              type="button"
+              onClick={handleBack}
+              className="min-h-11 inline-flex items-center gap-2 px-3.5 py-2 mb-3 rounded-xl border text-sm font-bold cursor-pointer transition-colors hover:bg-[var(--kp-bg-subtle)]"
+              style={{
+                borderColor: 'var(--kp-border)',
+                color: 'var(--kp-text-muted)',
+              }}
+            >
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+              <span>{navigation?.back?.label || (routeContext === 'lesson' ? 'Back to Lessons' : 'Back')}</span>
+            </button>
+          )}
           <div className="flex flex-col md:flex-row gap-4 sm:gap-5 items-stretch">
             {/* Main Results Column */}
             <div className="flex-1 min-w-0 space-y-3">
@@ -822,18 +838,20 @@ export function ResultPage({ routeContext }) {
                 Practice My Mistakes
               </button>
 
-              <button
-                type="button"
-                onClick={handleBack}
-                className="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer"
-                style={{
-                  borderColor: 'var(--kp-border)',
-                  color: 'var(--kp-text-muted)',
-                }}
-              >
-                <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                {navigation?.back?.label || 'Back'}
-              </button>
+              {!showTopBackButton && (
+                <button
+                  type="button"
+                  onClick={handleBack}
+                  className="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer"
+                  style={{
+                    borderColor: 'var(--kp-border)',
+                    color: 'var(--kp-text-muted)',
+                  }}
+                >
+                  <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                  {navigation?.back?.label || 'Back'}
+                </button>
+              )}
             </div>
           </div>
         </Card>

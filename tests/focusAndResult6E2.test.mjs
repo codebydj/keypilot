@@ -2,6 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
+test('lesson and play result screens place the back action at the top of the result card', () => {
+  const resultSrc = fs.readFileSync(new URL('../src/pages/ResultPage.jsx', import.meta.url), 'utf8');
+
+  assert.ok(resultSrc.includes("routeContext === 'lesson' || routeContext === 'play'"));
+  assert.ok(resultSrc.includes('<ArrowLeft'));
+  assert.ok(resultSrc.includes('onClick={handleBack}'));
+  assert.ok(resultSrc.includes('{!showTopBackButton && ('));
+});
+
 function createMockLocalStorage() {
   const map = new Map();
   return {
