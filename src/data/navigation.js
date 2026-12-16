@@ -5,6 +5,7 @@ export const PRIMARY_NAV_ITEMS = [
 ];
 
 export const SIDEBAR_SECONDARY_ITEMS = [
+  { id: 'weak-keys', label: 'Weak Keys', path: '/weak-keys' },
   { id: 'analytics', label: 'Analytics', path: '/analytics' },
   { id: 'achievements', label: 'Achievements', path: '/achievements' },
   { id: 'settings', label: 'Settings', path: '/settings' },
@@ -17,7 +18,6 @@ export const SECONDARY_NAV_GROUPS = [
     items: [
       { id: 'inventory', label: 'Rewards', path: '/inventory' },
       { id: 'quick-test', label: 'Quick Test', path: '/quick-test' },
-      { id: 'weak-keys', label: 'Weak Keys', path: '/weak-keys' },
       { id: 'passages', label: 'Custom Passages', path: '/passages' },
     ],
   },

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   PRIMARY_NAV_ITEMS,
+  SIDEBAR_SECONDARY_ITEMS,
   SECONDARY_NAV_GROUPS,
   TOP_NAV_ITEMS,
   ALL_ROUTE_META,
@@ -12,6 +13,10 @@ test('6E.6 Navigation structure keeps Dashboard, Lessons, Games in primary nav a
   assert.deepEqual(
     PRIMARY_NAV_ITEMS.map((i) => i.id),
     ['dashboard', 'lessons', 'games']
+  );
+  assert.deepEqual(
+    SIDEBAR_SECONDARY_ITEMS.slice(0, 2).map((i) => i.id),
+    ['weak-keys', 'analytics']
   );
 
   const sidebarIds = new Set([
