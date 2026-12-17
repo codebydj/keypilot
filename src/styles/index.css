@@ -1078,11 +1078,6 @@ dialog.kp-modal::backdrop {
   border-radius: var(--kp-radius-control);
 }
 
-.kp-chapter-banner > img {
-  filter: blur(2px);
-  transform: scale(1.02);
-}
-
 .kp-stage-card {
   --kp-stage-card-surface-raised: color-mix(in srgb, var(--kp-bg-elevated) 64%, transparent);
   --kp-stage-card-surface: color-mix(in srgb, var(--kp-bg-elevated) 52%, transparent);

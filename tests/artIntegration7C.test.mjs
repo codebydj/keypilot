@@ -87,14 +87,13 @@ describe('Phase 7C — Page-by-Page Art Integration & Policy', () => {
     }
   });
 
-  it('renders mapped banners in Academy chapter headers', () => {
+  it('keeps Academy chapter headers free of banner backgrounds', () => {
     const curriculumSrc = fs.readFileSync(
       new URL('../src/components/curriculum/CurriculumSection.jsx', import.meta.url),
       'utf8'
     );
-    assert.ok(curriculumSrc.includes("import { BannerStrip } from '../art/BannerStrip'"));
-    assert.ok(curriculumSrc.includes('getBannerIdForChapter(idx + 1)'));
-    assert.ok(curriculumSrc.includes('<BannerStrip'));
+    assert.equal(curriculumSrc.includes('BannerStrip'), false);
+    assert.equal(curriculumSrc.includes('getBannerIdForChapter'), false);
   });
 
   it('maps every toast type and game tile sticker cleanly to available ART_MANIFEST entries', () => {

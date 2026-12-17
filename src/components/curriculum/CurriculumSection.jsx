@@ -1,13 +1,11 @@
 import { useState, useMemo, useEffect } from 'react';
 import { ChevronDown, CheckCircle2, Lock } from 'lucide-react';
 import { CURRICULUM_SECTIONS, getStagesBySection, isStageUnlocked } from '../../data/curriculum';
-import { getBannerIdForChapter } from '../../data/art/artManifest';
 import { computeSectionProgress } from '../../utils/curriculumMetrics';
 import {
   groupStagesForChapterPath,
   resolveStageDifficultyTier,
 } from '../../utils/lessonPresentation';
-import { BannerStrip } from '../art/BannerStrip';
 import { DifficultyBadge } from './DifficultyBadge';
 import { StagePathRow } from './StagePathRow';
 
@@ -60,7 +58,6 @@ export function CurriculumSection({
           difficulty: sec.difficulty,
           stageNumber: sec.startStage,
         });
-        const bannerId = getBannerIdForChapter(idx + 1);
         const pathGroups = isOpen ? groupStagesForChapterPath(stages) : [];
 
         return (
@@ -81,115 +78,108 @@ export function CurriculumSection({
             }}
           >
             {/* Chapter Accordion Header */}
-            <BannerStrip
-              bannerId={bannerId}
-              mode="header"
-              heightClass="min-h-16 py-0"
-              className="kp-chapter-banner rounded-none border-0"
+            <button
+              type="button"
+              onClick={() => toggleChapter(sec.id)}
+              aria-expanded={isOpen}
+              className={`w-full min-h-16 px-4 sm:px-5 lg:px-6 py-3.5 text-left flex flex-wrap items-center justify-between gap-3 cursor-pointer ${
+                !sectionUnlocked ? 'opacity-75' : ''
+              }`}
+              style={{
+                backgroundColor: isOpen
+                  ? 'color-mix(in srgb, var(--kp-accent) 8%, transparent)'
+                  : 'transparent',
+              }}
             >
-              <button
-                type="button"
-                onClick={() => toggleChapter(sec.id)}
-                aria-expanded={isOpen}
-                className={`w-full min-h-16 px-1 sm:px-2 lg:px-3 py-3.5 text-left flex flex-wrap items-center justify-between gap-3 cursor-pointer ${
-                  !sectionUnlocked ? 'opacity-75' : ''
-                }`}
-                style={{
-                  backgroundColor: isOpen
-                    ? 'color-mix(in srgb, var(--kp-accent) 8%, transparent)'
-                    : 'transparent',
-                }}
-              >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <span
-                    className="w-7 h-7 rounded-full border text-xs font-extrabold inline-flex items-center justify-center shrink-0"
-                    style={{
-                      backgroundColor: isDone
-                        ? 'var(--kp-success)'
-                        : isCurrent
-                        ? 'var(--kp-accent)'
-                        : 'var(--kp-bg-subtle)',
-                      borderColor: isDone
-                        ? 'var(--kp-success)'
-                        : isCurrent
-                        ? 'var(--kp-accent)'
-                        : 'var(--kp-border)',
-                      color:
-                        isDone || isCurrent
-                          ? 'var(--kp-accent-contrast)'
-                          : 'var(--kp-text-muted)',
-                    }}
-                  >
-                    {isDone ? (
-                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                    ) : !sectionUnlocked ? (
-                      <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-                    ) : (
-                      idx + 1
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <span
+                  className="w-7 h-7 rounded-full border text-xs font-extrabold inline-flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: isDone
+                      ? 'var(--kp-success)'
+                      : isCurrent
+                      ? 'var(--kp-accent)'
+                      : 'var(--kp-bg-subtle)',
+                    borderColor: isDone
+                      ? 'var(--kp-success)'
+                      : isCurrent
+                      ? 'var(--kp-accent)'
+                      : 'var(--kp-border)',
+                    color:
+                      isDone || isCurrent
+                        ? 'var(--kp-accent-contrast)'
+                        : 'var(--kp-text-muted)',
+                  }}
+                >
+                  {isDone ? (
+                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                  ) : !sectionUnlocked ? (
+                    <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                  ) : (
+                    idx + 1
+                  )}
+                </span>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm sm:text-base font-extrabold truncate">
+                      {sec.title}
+                    </span>
+                    <span className="text-[11px] font-mono-typing" style={{ color: 'var(--kp-text-soft)' }}>
+                      {sec.rangeLabel}
+                    </span>
+                    {isCurrent && (
+                      <span
+                        className="text-[10px] font-extrabold px-2 py-0.5 rounded-full"
+                        style={{
+                          backgroundColor: 'var(--kp-accent)',
+                          color: 'var(--kp-accent-contrast)',
+                        }}
+                      >
+                        Current
+                      </span>
                     )}
-                  </span>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm sm:text-base font-extrabold truncate">
-                        {sec.title}
+                    {isDone && (
+                      <span
+                        className="text-[10px] font-extrabold px-2 py-0.5 rounded-full"
+                        style={{
+                          backgroundColor: 'var(--kp-bg-elevated)',
+                          color: 'var(--kp-success)',
+                        }}
+                      >
+                        Done
                       </span>
-                      <span className="text-[11px] font-mono-typing" style={{ color: 'var(--kp-text-soft)' }}>
-                        {sec.rangeLabel}
-                      </span>
-                      {isCurrent && (
-                        <span
-                          className="text-[10px] font-extrabold px-2 py-0.5 rounded-full"
-                          style={{
-                            backgroundColor: 'var(--kp-accent)',
-                            color: 'var(--kp-accent-contrast)',
-                          }}
-                        >
-                          Current
-                        </span>
-                      )}
-                      {isDone && (
-                        <span
-                          className="text-[10px] font-extrabold px-2 py-0.5 rounded-full"
-                          style={{
-                            backgroundColor: 'var(--kp-bg-elevated)',
-                            color: 'var(--kp-success)',
-                          }}
-                        >
-                          Done
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs truncate" style={{ color: 'var(--kp-text-muted)' }}>
-                      {sec.description}
-                    </p>
+                    )}
                   </div>
+                  <p className="text-xs truncate" style={{ color: 'var(--kp-text-muted)' }}>
+                    {sec.description}
+                  </p>
                 </div>
+              </div>
 
-                <div className="flex items-center gap-3 shrink-0">
-                  <div className="hidden sm:block">
-                    <DifficultyBadge tier={tier} />
+              <div className="flex items-center gap-3 shrink-0">
+                <div className="hidden sm:block">
+                  <DifficultyBadge tier={tier} />
+                </div>
+                <div className="w-24 space-y-1">
+                  <div className="flex justify-between text-[11px] font-bold font-mono-typing" style={{ color: 'var(--kp-text-muted)' }}>
+                    <span>{prog.completed}/{prog.total}</span>
+                    <span>{prog.pct}%</span>
                   </div>
-                  <div className="w-24 space-y-1">
-                    <div className="flex justify-between text-[11px] font-bold font-mono-typing" style={{ color: 'var(--kp-text-muted)' }}>
-                      <span>{prog.completed}/{prog.total}</span>
-                      <span>{prog.pct}%</span>
-                    </div>
-                    <progress
-                      className="kp-progress"
-                      value={prog.pct}
-                      max={100}
-                      aria-label={`${sec.title} progress`}
-                    />
-                  </div>
-                  <ChevronDown
-                    className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`}
-                    style={{ color: 'var(--kp-text-muted)' }}
-                    aria-hidden="true"
+                  <progress
+                    className="kp-progress"
+                    value={prog.pct}
+                    max={100}
+                    aria-label={`${sec.title} progress`}
                   />
                 </div>
-              </button>
-            </BannerStrip>
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                  style={{ color: 'var(--kp-text-muted)' }}
+                  aria-hidden="true"
+                />
+              </div>
+            </button>
 
             {/* Open Chapter: Vertical Path Grouped by Key Pair (Learn -> Review -> Practice) */}
             {isOpen && (
