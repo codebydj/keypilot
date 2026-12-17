@@ -94,3 +94,26 @@ test('6E.7 UI components contain zero hard-coded hex colors', () => {
     assert.equal(/#[0-9a-fA-F]{3,8}/.test(src), false, `Found hard-coded hex in ${rel}`);
   }
 });
+
+test('Lessons chapter stages render as responsive cards while search results can remain rows', () => {
+  const curriculumSrc = fs.readFileSync(
+    new URL('../src/components/curriculum/CurriculumSection.jsx', import.meta.url),
+    'utf8'
+  );
+  const stageRowSrc = fs.readFileSync(
+    new URL('../src/components/curriculum/StagePathRow.jsx', import.meta.url),
+    'utf8'
+  );
+  const stylesSrc = fs.readFileSync(new URL('../src/styles/index.css', import.meta.url), 'utf8');
+
+  assert.ok(curriculumSrc.includes('grid-cols-1 sm:grid-cols-2 xl:grid-cols-3'));
+  assert.ok(curriculumSrc.includes('variant="card"'));
+  assert.ok(stageRowSrc.includes('className="kp-stage-card"'));
+  assert.ok(stylesSrc.includes('.kp-stage-card[data-stage-status="done"]'));
+  assert.ok(stylesSrc.includes('.kp-stage-card[data-stage-status="current"]'));
+  assert.ok(stylesSrc.includes('.kp-stage-card[data-stage-status="ready"]'));
+  const stageCardCss = stylesSrc.match(/\.kp-stage-card\s*\{([^}]+)\}/)?.[1] || '';
+  assert.notEqual(stageCardCss, '');
+  assert.equal(/\b(?:min-height|height)\s*:/.test(stageCardCss), false);
+  assert.ok(stylesSrc.includes('@media (prefers-reduced-motion: reduce)'));
+});

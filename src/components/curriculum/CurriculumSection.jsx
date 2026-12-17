@@ -11,7 +11,7 @@ import { StagePathRow } from './StagePathRow';
 
 /**
  * 12 Chapters Accordion: only the active/selected chapter is open at a time.
- * Inside an open chapter, renders a vertical learning path grouped by key pair
+ * Inside an open chapter, renders responsive stage cards grouped by key pair
  * (Learn -> Review -> Practice) and unit checkpoints.
  */
 export function CurriculumSection({
@@ -65,15 +65,16 @@ export function CurriculumSection({
             key={sec.id}
             data-chapter-id={sec.id}
             data-chapter-open={isOpen ? 'true' : 'false'}
-            className="rounded-2xl border overflow-hidden transition-colors"
+            className="kp-glass-panel rounded-2xl border overflow-hidden transition-all duration-200"
             style={{
-              backgroundColor: 'var(--kp-bg-elevated)',
               borderColor: isOpen
                 ? 'var(--kp-accent)'
                 : isCurrent
                 ? 'var(--kp-border-strong)'
                 : 'var(--kp-border)',
-              boxShadow: isOpen ? 'var(--kp-shadow)' : undefined,
+              boxShadow: isOpen
+                ? 'var(--kp-glass-shadow), 0 0 0 1px color-mix(in srgb, var(--kp-accent) 22%, transparent)'
+                : undefined,
             }}
           >
             {/* Chapter Accordion Header */}
@@ -81,11 +82,13 @@ export function CurriculumSection({
               type="button"
               onClick={() => toggleChapter(sec.id)}
               aria-expanded={isOpen}
-              className={`w-full min-h-14 px-4 py-3 text-left flex flex-wrap items-center justify-between gap-3 cursor-pointer ${
+              className={`w-full min-h-16 px-4 sm:px-5 lg:px-6 py-3.5 text-left flex flex-wrap items-center justify-between gap-3 cursor-pointer ${
                 !sectionUnlocked ? 'opacity-75' : ''
               }`}
               style={{
-                backgroundColor: isOpen ? 'var(--kp-bg-subtle)' : 'transparent',
+                backgroundColor: isOpen
+                  ? 'color-mix(in srgb, var(--kp-accent) 8%, transparent)'
+                  : 'transparent',
               }}
             >
               <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -181,11 +184,11 @@ export function CurriculumSection({
             {/* Open Chapter: Vertical Path Grouped by Key Pair (Learn -> Review -> Practice) */}
             {isOpen && (
               <div
-                className="p-3 sm:p-4 border-t space-y-4"
+                className="p-4 sm:p-5 lg:p-6 border-t space-y-5"
                 style={{ borderColor: 'var(--kp-border)' }}
               >
                 {pathGroups.map((group) => (
-                  <div key={group.id} className="space-y-2">
+                  <div key={group.id} className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                       <div className="flex items-center gap-2">
                         <span
@@ -219,13 +222,11 @@ export function CurriculumSection({
                       )}
                     </div>
 
-                    <div
-                      className="pl-3 sm:pl-4 ml-1.5 border-l-2 space-y-2"
-                      style={{ borderColor: 'var(--kp-border-strong)' }}
-                    >
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                       {group.stages.map((stage) => (
                         <StagePathRow
                           key={stage.id}
+                          variant="card"
                           stage={stage}
                           progress={stageProgress[stage.id]}
                           unlocked={isStageUnlocked(stage, stageProgress, stageUnlocks)}

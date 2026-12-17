@@ -86,6 +86,18 @@ describe('Phase 7B — Character Artwork Integration', () => {
     assert.equal(thumbPip.height, 256);
   });
 
+  it('replaces the inline mascot drawing with Hana artwork and a celebratory sticker', () => {
+    const mascotSrc = fs.readFileSync(
+      new URL('../src/components/common/AnimeMascot.jsx', import.meta.url),
+      'utf8'
+    );
+
+    assert.ok(mascotSrc.includes('resolveCharacterArt'));
+    assert.ok(mascotSrc.includes("buildArtImageSpec('sticker.sparkle'"));
+    assert.equal(mascotSrc.includes('<svg'), false);
+    assert.equal(buildArtImageSpec('hana.idle', 'thumb').resolvedSrc, '/art/hana/idle-thumb.webp');
+  });
+
   it('6 & 9. uses Art + CharacterDisplay (no hardcoded /art/ paths) and keeps below-the-fold lazy', () => {
     const componentsToInspect = [
       '../src/components/companion/CharacterDisplay.jsx',

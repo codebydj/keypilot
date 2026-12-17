@@ -15,7 +15,9 @@ export function StagePathRow({
   unlocked = false,
   isCurrent = false,
   onInspect,
+  variant = 'row',
 }) {
+  const isCard = variant === 'card';
   const baseStatus = resolveStageStatus({ progress, unlocked });
   const isDone = baseStatus === 'completed' || baseStatus === 'mastered';
   const isLocked = baseStatus === 'locked';
@@ -30,6 +32,76 @@ export function StagePathRow({
     : isLocked
     ? 'Locked'
     : 'Ready';
+
+  if (isCard) {
+    const StatusIcon = isDone ? CheckCircle2 : isLocked ? Lock : Play;
+
+    return (
+      <button
+        type="button"
+        data-stage-id={stage.id}
+        data-stage-status={statusLabel.toLowerCase()}
+        onClick={() => onInspect?.(stage)}
+        aria-label={`Stage ${stage.stageNumber}: ${stage.title} (${statusLabel}) — tap for details`}
+        className="kp-stage-card"
+      >
+        <div className="kp-stage-card__heading">
+          <span className="kp-stage-card__number">#{stage.stageNumber}</span>
+          <div className="kp-stage-card__identity">
+            <div className="kp-stage-card__title-line">
+              <span className="kp-stage-card__title">{stage.title}</span>
+              {isDone && progress?.legacyCompleted && !progress?.masteredInV2 && (
+                <span className="kp-stage-card__updated">Updated</span>
+              )}
+            </div>
+            <div className="kp-stage-card__meta">
+              <span>{stage.stageType}</span>
+              {keys.length > 0 && (
+                <>
+                  <span className="kp-stage-card__separator" aria-hidden="true">•</span>
+                  <span className="font-mono-typing">{keys.join(' ')}</span>
+                </>
+              )}
+              {isLocked && (
+                <>
+                  <span className="kp-stage-card__separator" aria-hidden="true">•</span>
+                  <span className="kp-stage-card__unlock">{unlockText}</span>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="kp-stage-card__footer">
+          {keys.length > 0 && (
+            <div className="kp-stage-card__keys" aria-label={`Keys: ${keys.join(', ')}`}>
+              {keys.map((key) => (
+                <kbd key={key} className="kp-stage-card__key">{key}</kbd>
+              ))}
+            </div>
+          )}
+
+          <div className="kp-stage-card__stars" aria-label={`${stars} of 5 stars`}>
+            {[1, 2, 3, 4, 5].map((number) => (
+              <Star
+                key={number}
+                className={`kp-stage-card__star ${
+                  isDone && number <= stars ? 'kp-stage-card__star--earned' : ''
+                }`}
+                aria-hidden="true"
+              />
+            ))}
+          </div>
+
+          <span className="kp-stage-card__status">
+            <StatusIcon className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{statusLabel}</span>
+            <ChevronRight className="kp-stage-card__chevron" aria-hidden="true" />
+          </span>
+        </div>
+      </button>
+    );
+  }
 
   return (
     <button
@@ -50,7 +122,9 @@ export function StagePathRow({
           : isDone
           ? 'var(--kp-border-strong)'
           : 'var(--kp-border)',
-        boxShadow: isCurrent ? '0 0 0 1px var(--kp-accent)' : undefined,
+        boxShadow: isCurrent
+          ? '0 0 0 1px var(--kp-accent)'
+          : undefined,
       }}
     >
       {/* Left: Stage Number + Short Title + Role/Unlock hint */}

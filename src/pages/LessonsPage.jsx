@@ -111,7 +111,7 @@ export function LessonsPage() {
     LESSON_CATEGORIES.find((c) => c.id === classicCategoryId) || LESSON_CATEGORIES[0];
 
   return (
-    <div className="space-y-5 max-w-4xl mx-auto">
+    <div className="space-y-5 max-w-6xl mx-auto">
       {/* Top: One Continue Stage X Card */}
       <AcademyHero
         stats={curriculum.stats}
