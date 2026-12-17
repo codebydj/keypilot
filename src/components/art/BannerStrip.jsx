@@ -20,7 +20,7 @@ export function BannerStrip({
   const scrimGradient =
     mode === 'chapter'
       ? 'linear-gradient(180deg, color-mix(in srgb, var(--kp-bg-elevated) 14%, transparent) 0%, color-mix(in srgb, var(--kp-bg-elevated) 26%, transparent) 68%, color-mix(in srgb, var(--kp-bg-elevated) 68%, transparent) 100%)'
-      : 'linear-gradient(92deg, color-mix(in srgb, var(--kp-bg-elevated) 86%, transparent) 0%, color-mix(in srgb, var(--kp-bg-elevated) 66%, transparent) 50%, color-mix(in srgb, var(--kp-bg-elevated) 18%, transparent) 100%)';
+      : 'linear-gradient(92deg, color-mix(in srgb, var(--kp-bg-elevated) 58%, transparent) 0%, color-mix(in srgb, var(--kp-bg-elevated) 38%, transparent) 50%, color-mix(in srgb, var(--kp-bg-elevated) 12%, transparent) 100%)';
 
   return (
     <div
@@ -35,7 +35,7 @@ export function BannerStrip({
         variant="main"
         decorative
         className="absolute inset-0 w-full h-full object-cover object-center select-none transition-opacity duration-200 group-hover:opacity-95"
-        style={{ opacity: quiet ? 0.56 : 0.9 }}
+        style={{ opacity: quiet ? 0.56 : 1 }}
       />
       <div
         aria-hidden="true"
