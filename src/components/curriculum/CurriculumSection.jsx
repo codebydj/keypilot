@@ -85,7 +85,7 @@ export function CurriculumSection({
               bannerId={bannerId}
               mode="header"
               heightClass="min-h-16 py-0"
-              className="rounded-none border-0"
+              className="kp-chapter-banner rounded-none border-0"
             >
               <button
                 type="button"
